@@ -1,0 +1,58 @@
+// Microphone capture aligned to the transport.
+let loadedFor = null;
+
+export async function openMic(ctx) {
+  if (!navigator.mediaDevices?.getUserMedia) throw new Error('This browser cannot reach a microphone here. Use https or localhost.');
+  if (!ctx.audioWorklet) throw new Error('This browser does not support audio recording. Try a current browser.');
+  if (navigator.audioSession) navigator.audioSession.type = 'play-and-record';
+  const stream = await navigator.mediaDevices.getUserMedia({
+    audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false }
+  });
+  if (loadedFor !== ctx) {
+    await ctx.audioWorklet.addModule(new URL('./capture-worklet.js', import.meta.url));
+    loadedFor = ctx;
+  }
+  const source = ctx.createMediaStreamSource(stream);
+  const node = new AudioWorkletNode(ctx, 'capture');
+  const silent = ctx.createGain();
+  silent.gain.value = 0;
+  const chunks = [];
+  node.port.onmessage = (e) => chunks.push(e.data);
+  source.connect(node).connect(silent).connect(ctx.destination);
+  const inputLatency = stream.getAudioTracks()[0].getSettings().latency || 0;
+
+  const close = () => {
+    node.port.onmessage = null;
+    source.disconnect();
+    node.disconnect();
+    stream.getTracks().forEach((t) => t.stop());
+    if (navigator.audioSession) navigator.audioSession.type = 'playback';
+  };
+
+  return {
+    close,
+    // Trim to `startTime`, shifting by the round-trip latency. Returns an AudioBuffer or null.
+    finish(startTime, extraMs = 0) {
+      close();
+      if (!chunks.length) return null;
+      const latency = (ctx.outputLatency || ctx.baseLatency || 0) + inputLatency + extraMs / 1000;
+      const skip = Math.max(0, Math.round((startTime + latency) * ctx.sampleRate) - chunks[0].frame);
+      const last = chunks[chunks.length - 1];
+      const total = last.frame + last.channels[0].length - chunks[0].frame;
+      const length = total - skip;
+      if (length < ctx.sampleRate * 0.1) return null;
+      const count = chunks[0].channels.length;
+      const buffer = new AudioBuffer({ length, numberOfChannels: count, sampleRate: ctx.sampleRate });
+      for (let ch = 0; ch < count; ch++) {
+        const out = buffer.getChannelData(ch);
+        for (const c of chunks) {
+          const at = c.frame - chunks[0].frame - skip;
+          const data = c.channels[ch] || c.channels[0];
+          if (at + data.length <= 0 || at >= length) continue;
+          out.set(data.subarray(Math.max(0, -at), Math.min(data.length, length - at)), Math.max(0, at));
+        }
+      }
+      return buffer;
+    }
+  };
+}

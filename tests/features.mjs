@@ -1,0 +1,420 @@
+// Tests for the voice tools, studio tools and screens: drives the app in Chromium and measures the audio.
+// Run: node tests/features.mjs   (needs Playwright with Chromium)
+import { createServer } from 'node:http';
+import { readFile, writeFile, mkdir } from 'node:fs/promises';
+import { createRequire } from 'node:module';
+import { extname, join, normalize } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import assert from 'node:assert/strict';
+
+const require = createRequire(import.meta.url);
+const { chromium } = require('playwright');
+const root = fileURLToPath(new URL('..', import.meta.url));
+const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' };
+const server = createServer(async (req, res) => {
+  const path = normalize(decodeURIComponent(new URL(req.url, 'http://x').pathname));
+  try {
+    const body = await readFile(join(root, path === '/' ? 'index.html' : path));
+    res.writeHead(200, { 'content-type': types[extname(path)] || 'text/html' });
+    res.end(body);
+  } catch {
+    res.writeHead(404).end();
+  }
+});
+await new Promise((r) => server.listen(0, r));
+const url = `http://localhost:${server.address().port}/`;
+
+const browser = await chromium.launch({ args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--autoplay-policy=no-user-gesture-required'] });
+const context = await browser.newContext({ viewport: { width: 1360, height: 850 }, permissions: ['microphone'], acceptDownloads: true });
+const page = await context.newPage();
+const errors = [];
+page.on('pageerror', (e) => errors.push(e.message));
+page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errors.push(m.text()); });
+if (process.env.LAME_PATH) await page.route('**/lame.min.js', async (route) => route.fulfill({ body: await readFile(process.env.LAME_PATH), contentType: 'text/javascript' }));
+const shots = process.env.SHOTS;
+if (shots) await mkdir(shots, { recursive: true });
+const shot = async (name) => { if (shots) await page.screenshot({ path: join(shots, `${name}.png`) }); };
+const step = (name) => console.log('ok', name);
+const closeDialog = () => page.click('.modal-head .btn');
+const panel = (name) => page.evaluate(async (n) => (await import('/js/timeline.js')).openPanel(n), name);
+const openTool = async (tool) => { await page.click('#tools'); await page.click(`[data-tool="${tool}"]`); };
+const download = async (selector) => {
+  const [file] = await Promise.all([page.waitForEvent('download', { timeout: 120000 }), page.click(selector)]);
+  return readFile(await file.path());
+};
+
+await page.goto(url);
+await page.waitForSelector('.clip');
+
+// ---- Signal processing ----
+const dsp = await page.evaluate(async () => {
+  const { separate, stretch, transpose, audioToNotes, analyseTone } = await import('/js/dsp.js');
+  const { detectPitch } = await import('/js/pitch.js');
+  const rate = 44100;
+  const make = (seconds, fn) => {
+    const b = new AudioBuffer({ length: Math.round(seconds * rate), numberOfChannels: 2, sampleRate: rate });
+    for (let ch = 0; ch < 2; ch++) b.copyToChannel(Float32Array.from({ length: b.length }, (_, i) => fn(i / rate, ch)), ch);
+    return b;
+  };
+  const rms = (d) => Math.sqrt(d.reduce((a, v) => a + v * v, 0) / d.length);
+  // A centred "voice" tone, a low bass tone, a wide pad and clicks for drums.
+  let seed = 3;
+  const noise = () => ((seed = (seed * 16807) % 2147483647) / 2147483647) * 2 - 1;
+  const parts = {
+    vocals: (t) => 0.25 * Math.sin(2 * Math.PI * 660 * t),
+    bass: (t) => 0.3 * Math.sin(2 * Math.PI * 70 * t),
+    other: (t, ch) => 0.2 * Math.sin(2 * Math.PI * (ch ? 1320 : 990) * t),
+    drums: (t) => (t % 0.5 < 0.008 ? 0.7 * noise() : 0)
+  };
+  const solo = Object.fromEntries(Object.entries(parts).map(([k, fn]) => [k, make(3, fn)]));
+  const mix = make(3, () => 0);
+  for (const s of Object.values(solo)) for (let ch = 0; ch < 2; ch++) {
+    const d = mix.getChannelData(ch);
+    s.getChannelData(ch).forEach((v, i) => { d[i] += v; });
+  }
+  const stems = await separate(mix);
+  let error = 0;
+  for (let i = 4096; i < mix.length - 4096; i++) {
+    const sum = stems.reduce((a, s) => a + s.getChannelData(0)[i], 0);
+    error = Math.max(error, Math.abs(sum - mix.getChannelData(0)[i]));
+  }
+  // How much of each source ends up in its own stem.
+  const share = {};
+  ['vocals', 'drums', 'bass', 'other'].forEach((name, s) => {
+    const want = solo[name].getChannelData(0);
+    const dot = (a, b) => a.reduce((x, v, i) => x + v * b[i], 0);
+    share[name] = dot(stems[s].getChannelData(0), want) / dot(want, want);
+  });
+  const tone = make(2, (t) => 0.4 * Math.sin(2 * Math.PI * 220 * t));
+  const long = await stretch(tone, 1.5);
+  const up = await transpose(tone, 7);
+  const hz = (b) => detectPitch(b.getChannelData(0), rate, rate, 2048);
+  const scale = [60, 64, 67, 72];
+  const sung = make(2, (t) => (t % 0.5 < 0.4 ? 0.4 * Math.sin(2 * Math.PI * 440 * 2 ** ((scale[Math.floor(t / 0.5)] - 69) / 12) * t) : 0));
+  const notes = await audioToNotes(sung, 120);
+  return {
+    error, share, longSeconds: long.duration, longHz: hz(long), longRms: rms(long.getChannelData(0).subarray(rate, 2 * rate)),
+    upHz: hz(up), upSeconds: up.duration, notes: notes.map((n) => [n.p, Math.round(n.s * 10) / 10]), bands: analyseTone(mix).bands
+  };
+});
+console.log('   ', JSON.stringify(dsp));
+assert.ok(dsp.error < 0.01, 'stems add back up to the recording');
+assert.ok(dsp.share.vocals > 0.6 && dsp.share.bass > 0.6 && dsp.share.other > 0.6 && dsp.share.drums > 0.4, 'each source mostly lands in its stem');
+assert.ok(Math.abs(dsp.longSeconds - 3) < 0.01 && Math.abs(dsp.longHz - 220) < 3 && dsp.longRms > 0.2, 'stretch keeps pitch and level');
+assert.ok(Math.abs(dsp.upHz - 220 * 2 ** (7 / 12)) < 4 && Math.abs(dsp.upSeconds - 2) < 0.01, 'transpose keeps length');
+assert.deepEqual(dsp.notes.map((n) => n[0]), [60, 64, 67, 72]);
+step('stems, stretch, transpose and audio to notes');
+
+// ---- Voice styles ----
+const voice = await page.evaluate(async () => {
+  const { AUTOPITCH, VOICES, HARMONIES, makeHarmony } = await import('/js/voice.js');
+  const rate = 44100;
+  const b = new AudioBuffer({ length: rate, numberOfChannels: 1, sampleRate: rate });
+  // A slightly flat A with harmonics, like a voice.
+  b.copyToChannel(Float32Array.from({ length: rate }, (_, i) => [1, 2, 3].reduce((a, k) => a + (0.3 / k) * Math.sin((2 * Math.PI * 214 * k * i) / rate), 0)), 0);
+  const level = (x) => { const d = x.getChannelData(0); return Math.sqrt(d.reduce((a, v) => a + v * v, 0) / d.length); };
+  const key = { root: 9, scale: 'minor' };
+  const out = {};
+  for (const [id, s] of Object.entries(AUTOPITCH)) out[`tune-${id}`] = level((await s.run(b, key)).buffer);
+  for (const [id, v] of Object.entries(VOICES)) out[`voice-${id}`] = level(await v.run(b));
+  for (const v of HARMONIES) out[v.id] = level((await makeHarmony(b, key, v.steps)).buffer);
+  return out;
+});
+for (const [name, level] of Object.entries(voice)) assert.ok(level > 0.01 && level < 1, `${name} makes sound (${level})`);
+step(`${Object.keys(voice).length} pitch styles, voices and harmonies`);
+
+// ---- Every instrument, kit and effects preset ----
+const sounds = await page.evaluate(async () => {
+  const { PRESETS, KITS, DRUM_LANES, voice, drum } = await import('/js/sound.js');
+  const { FX_PRESETS, EFFECTS, presetRack, createEffect, newEffect } = await import('/js/effects.js');
+  const render = async (wire) => {
+    const ctx = new OfflineAudioContext(2, 44100, 44100);
+    wire(ctx);
+    const out = await ctx.startRendering();
+    const d = out.getChannelData(0);
+    let peak = 0;
+    for (const v of d) { if (!Number.isFinite(v)) return NaN; peak = Math.max(peak, Math.abs(v)); }
+    return peak;
+  };
+  const silent = [];
+  for (const id of Object.keys(PRESETS)) {
+    const peak = await render((ctx) => voice(ctx, ctx.destination, id, 60, 0, 0.9).release(0.5));
+    if (!(peak > 0.02 && peak < 1.5)) silent.push(`${id} ${peak}`);
+  }
+  for (const id of Object.keys(KITS)) {
+    for (let lane = 0; lane < DRUM_LANES.length; lane++) {
+      const peak = await render((ctx) => drum(ctx, ctx.destination, id, lane, 0));
+      if (!(peak > 0.01 && peak < 2)) silent.push(`${id}/${lane} ${peak}`);
+    }
+  }
+  const racks = [...Object.keys(FX_PRESETS).map((n) => [n, presetRack(n)]), ...Object.keys(EFFECTS).map((t) => [t, [newEffect(t)]])];
+  for (const [name, rack] of racks) {
+    const peak = await render((ctx) => {
+      let tail = ctx.createOscillator();
+      tail.type = 'sawtooth';
+      tail.frequency.value = 220;
+      const level = ctx.createGain();
+      level.gain.value = 0.4;
+      tail.start();
+      tail.connect(level);
+      tail = level;
+      for (const f of rack) {
+        const node = createEffect(ctx, f.type);
+        node.update(f.p, 100);
+        tail.connect(node.input);
+        tail = node.output;
+      }
+      tail.connect(ctx.destination);
+    });
+    if (!(peak > 0.005 && peak < 4)) silent.push(`${name} ${peak}`);
+  }
+  // The gate lets a loud note through and shuts out quiet noise; the de-esser turns down harsh highs.
+  const measure = async (type, hz, amp) => {
+    const ctx = new OfflineAudioContext(1, 44100, 44100);
+    const o = ctx.createOscillator();
+    o.frequency.value = hz;
+    const g = ctx.createGain();
+    g.gain.value = amp;
+    const fx = createEffect(ctx, type);
+    fx.update(newEffect(type).p, 100);
+    o.connect(g).connect(fx.input);
+    fx.output.connect(ctx.destination);
+    o.start();
+    const d = (await ctx.startRendering()).getChannelData(0).subarray(22050);
+    return Math.sqrt(d.reduce((a, v) => a + v * v, 0) / d.length) / (amp / Math.SQRT2);
+  };
+  return {
+    silent, instruments: Object.keys(PRESETS).length, kits: Object.keys(KITS).length, presets: Object.keys(FX_PRESETS).length,
+    gateLoud: await measure('gate', 300, 0.4), gateQuiet: await measure('gate', 300, 0.003),
+    essHigh: await measure('deesser', 8000, 0.4), essLow: await measure('deesser', 500, 0.4)
+  };
+});
+console.log('   ', JSON.stringify(sounds));
+assert.deepEqual(sounds.silent, []);
+assert.ok(sounds.gateLoud > 0.85 && sounds.gateQuiet < 0.15, 'noise gate');
+assert.ok(sounds.essHigh < 0.6 && sounds.essLow > 0.85, 'de-esser');
+step(`${sounds.instruments} instruments, ${sounds.kits} kits, ${sounds.presets} effect presets, gate and de-esser`);
+
+// ---- Panels ----
+const evaluate = (fn, arg) => page.evaluate(fn, arg);
+const project = () => evaluate(async () => (await import('/js/app.js')).app.project);
+await panel('effects');
+await page.click('#describe');
+await page.fill('#describe-text', 'warm vocal with a little echo, no reverb');
+await page.click('#describe-make');
+assert.deepEqual((await project()).tracks[2].rack.map((f) => f.type), ['one', 'delay']);
+await shot('describe');
+await closeDialog();
+step('describe a sound builds a rack and leaves out what was refused');
+
+await panel('mixer');
+const before = (await project()).tracks.map((t) => t.vol);
+await page.click('#automix');
+await page.waitForFunction(async (b) => (await import('/js/app.js')).app.project.tracks.some((t, i) => t.vol !== b[i]), before, { timeout: 60000 });
+await shot('automix');
+step('AutoMix sets the faders');
+
+// Drum patterns
+await evaluate(async () => { const { app, select } = await import('/js/app.js'); select(app.project.tracks[0].id, app.project.tracks[0].clips[0].id); });
+await panel('editor');
+const notesA = (await project()).tracks[0].clips[0].notes.length;
+await page.click('[data-slot="B"]');
+await page.click('.cell >> nth=2');
+await page.click('[data-slot="A"]');
+assert.equal((await project()).tracks[0].clips[0].notes.length, notesA);
+await page.click('[data-slot="B"]');
+assert.notEqual((await project()).tracks[0].clips[0].notes.length, notesA);
+await page.click('#add-pattern');
+assert.equal((await project()).tracks[0].clips.length, 2);
+await shot('patterns');
+step('drum patterns A to H keep their own steps');
+
+// A recording to work on: a flat sung phrase.
+await evaluate(async () => {
+  const { app, edit, storeAudio, select } = await import('/js/app.js');
+  const rate = 44100;
+  const buf = new AudioBuffer({ length: rate * 3, numberOfChannels: 1, sampleRate: rate });
+  const notes = [218, 262, 327];
+  buf.copyToChannel(Float32Array.from({ length: buf.length }, (_, i) => [1, 2, 3].reduce((a, k) => a + (0.25 / k) * Math.sin((2 * Math.PI * notes[Math.floor(i / rate)] * k * i) / rate), 0)), 0);
+  await storeAudio('sung', buf);
+  const t = app.project.tracks.find((x) => x.type === 'audio');
+  edit(() => t.clips.push({ id: 'sungclip', type: 'audio', name: 'Phrase', start: 0, audioId: 'sung', offset: 0, dur: 3, gain: 1, fadeIn: 0, fadeOut: 0 }), { audio: true });
+  select(t.id, 'sungclip');
+});
+await panel('tune');
+const sungClip = async () => (await project()).tracks.flatMap((t) => t.clips).find((c) => c.id === 'sungclip');
+const changed = (from) => page.waitForFunction(async (id) => (await import('/js/app.js')).app.project.tracks.some((t) => t.clips.some((c) => c.id === 'sungclip' && c.audioId !== id)), from, { timeout: 60000 });
+await page.click('[data-pick="duet"]');
+await page.click('#tune-apply');
+await changed('sung');
+let id = (await sungClip()).audioId;
+await page.click('[data-pick="robot"] >> nth=1');
+await page.click('#voice-apply');
+await changed(id);
+await page.click('#tune-revert');
+assert.equal((await sungClip()).audioId, 'sung');
+await shot('voice-tools');
+let count = (await project()).tracks.length;
+await page.click('#harmony-apply');
+await page.waitForFunction(async (n) => (await import('/js/app.js')).app.project.tracks.length === n + 2, count, { timeout: 60000 });
+await evaluate(async () => { const { app, select } = await import('/js/app.js'); select(app.project.tracks.find((t) => t.clips.some((c) => c.id === 'sungclip')).id, 'sungclip'); });
+await page.click('#midi-apply');
+await page.waitForFunction(async () => (await import('/js/app.js')).app.project.tracks.some((t) => t.name === 'Notes from audio'), null, { timeout: 60000 });
+const made = (await project()).tracks.find((t) => t.name === 'Notes from audio').clips[0].notes.map((n) => n.p);
+assert.deepEqual(made, [57, 60, 64]);
+step('AutoPitch, voice changer, harmony tracks and audio to MIDI from the Tune panel');
+
+// Region tools
+await evaluate(async () => { const { app, select } = await import('/js/app.js'); select(app.project.tracks.find((t) => t.clips.some((c) => c.id === 'sungclip')).id, 'sungclip'); });
+await panel('editor');
+id = 'sung';
+await page.selectOption('#transpose', '3');
+await changed(id);
+id = (await sungClip()).audioId;
+await page.selectOption('#stretch', '1.5');
+await changed(id);
+assert.ok(Math.abs((await sungClip()).dur - 4.5) < 0.05);
+id = (await sungClip()).audioId;
+await page.click('#denoise');
+await changed(id);
+await shot('region-tools');
+step('transpose, stretch and denoise a region');
+
+// Takes: a looped recording with the fake microphone.
+await evaluate(async () => {
+  const { app, edit, select, engine } = await import('/js/app.js');
+  edit(() => { app.project.loop = { on: true, start: 0, end: 4 }; app.project.bpm = 160; app.project.tracks.push({ id: 'takes', type: 'audio', name: 'Takes', color: '#22d3e0', sound: null, vol: 0.8, pan: 0, mute: false, solo: false, rack: [], preset: null, auto: {}, autoParam: 'volume', clips: [] }); });
+  engine.pause();
+  select('takes');
+});
+await page.click('#record');
+await page.waitForTimeout(5200);
+await page.click('#record');
+await page.waitForSelector('.takes', { timeout: 30000 });
+let takes = (await project()).tracks.find((t) => t.id === 'takes').clips[0];
+assert.ok(takes.takes.length >= 3 && Math.abs(takes.dur - 1.5) < 0.01, `takes ${takes.takes.length} ${takes.dur}`);
+await evaluate(async () => {
+  const { app } = await import('/js/app.js');
+  const c = app.project.tracks.find((t) => t.id === 'takes').clips[0];
+  c.comp = [0];
+});
+await page.click('.slices button[data-take="1"][data-slice="0"]');
+await page.waitForTimeout(300);
+takes = (await project()).tracks.find((t) => t.id === 'takes').clips[0];
+assert.equal(takes.audioId, takes.takes[1]);
+await shot('takes');
+step(`looped recording kept ${takes.takes.length} takes to choose from`);
+
+// ---- Screens ----
+await openTool('songstarter');
+await page.click('.ideas .chip:has-text("Dangdut")');
+await page.click('.idea .round >> nth=0');
+await page.waitForSelector('.idea .round:has(svg)', { timeout: 30000 });
+await shot('songstarter');
+await page.click('.idea .pill >> nth=0');
+await page.waitForFunction(async () => (await import('/js/app.js')).app.project.tracks.length === 4 && (await import('/js/app.js')).app.project.tracks[0].sound === 'kendang', null, { timeout: 30000 });
+step('SongStarter opens a Dangdut idea as a new song');
+
+await openTool('beats');
+await page.waitForSelector('.idea');
+assert.equal(await page.locator('.idea').count(), 24);
+await shot('beats');
+await closeDialog();
+step('24 ready-made beats');
+
+await openTool('splitter');
+await page.click('#split-mix');
+await page.waitForSelector('.stem', { timeout: 180000 });
+await page.click('#split-play');
+await page.waitForTimeout(500);
+await page.click('.stem[data-stem="drums"] [aria-label="Mute Drums"]');
+await page.selectOption('#split-speed', '0.8');
+await page.waitForFunction(() => !document.querySelector('#split-speed').disabled, null, { timeout: 120000 });
+await shot('splitter');
+const zip = await download('#split-download');
+assert.equal(zip.readUInt32LE(0), 0x04034b50);
+assert.equal(zip.readUInt16LE(zip.length - 22 + 10), 4);
+await page.click('#split-open');
+await page.waitForFunction(async () => (await import('/js/app.js')).app.project.tracks.length === 8, null, { timeout: 60000 });
+step(`splitter: four stems, speed change, download (${(zip.length / 1e6).toFixed(1)} MB) and open in studio`);
+
+await openTool('publish');
+await page.fill('#release-artist', 'Test Artist');
+await page.press('#release-artist', 'Tab');
+await page.waitForSelector('.cover canvas');
+await shot('publish');
+const pack = await download('#publish-package');
+assert.equal(pack.readUInt16LE(pack.length - 22 + 10), 3);
+assert.ok(pack.includes('Main artist: Test Artist'));
+step('release package holds audio, cover and details');
+const video = await download('#publish-video');
+assert.ok(video.length > 50000);
+if (shots) await writeFile(join(shots, 'video.bin'), video);
+step(`video of the cover and waveform (${(video.length / 1e6).toFixed(1)} MB)`);
+await page.click('#publish-community');
+await page.waitForSelector('.community .meta');
+assert.match(await page.textContent('.community .meta'), /Supabase/);
+await closeDialog();
+step('community explains that it needs Supabase');
+
+await openTool('mastering');
+await page.waitForSelector('#master-play', { timeout: 60000 });
+await page.click('[data-master="punch"]');
+await evaluate(() => { const i = document.querySelector('#master-eq-low'); i.value = 4; i.dispatchEvent(new Event('input')); i.dispatchEvent(new Event('change')); });
+assert.equal((await project()).master.eq.low, 4);
+await page.click('#master-power');
+assert.equal((await project()).master.off, true);
+await page.click('#master-reset');
+assert.equal((await project()).master.preset, 'off');
+const reference = Buffer.alloc(44 + 44100 * 2);
+reference.write('RIFF', 0); reference.writeUInt32LE(36 + 88200, 4); reference.write('WAVEfmt ', 8); reference.writeUInt32LE(16, 16);
+reference.writeUInt16LE(1, 20); reference.writeUInt16LE(1, 22); reference.writeUInt32LE(44100, 24); reference.writeUInt32LE(88200, 28);
+reference.writeUInt16LE(2, 32); reference.writeUInt16LE(16, 34); reference.write('data', 36); reference.writeUInt32LE(88200, 40);
+for (let i = 0; i < 44100; i++) reference.writeInt16LE(Math.round(20000 * Math.sin((2 * Math.PI * 100 * i) / 44100)), 44 + i * 2);
+await page.setInputFiles('#reference-file', { name: 'reference.wav', mimeType: 'audio/wav', buffer: reference });
+await page.waitForFunction(async () => (await import('/js/app.js')).app.project.master.preset === 'universal', null, { timeout: 30000 });
+const matched = (await project()).master;
+assert.ok(matched.eq.low > matched.eq.high, `bass-heavy reference lifts the lows: ${JSON.stringify(matched.eq)}`);
+await shot('mastering');
+await closeDialog();
+step('mastering presets, EQ, power, reset and reference matching');
+
+await openTool('trainer');
+await page.click('[data-exercise="1"]');
+await page.waitForSelector('.cents');
+await page.waitForTimeout(2500);
+await shot('trainer');
+await page.click('#stop-exercise');
+await page.click('#find-range');
+await page.waitForSelector('.big-note');
+await closeDialog();
+step('voice trainer runs an exercise and the range finder');
+
+await page.click('#settings-button, #sig');
+await page.selectOption('#set-buffer', 'large');
+await closeDialog();
+await page.click('#play');
+await page.waitForTimeout(600);
+assert.ok((await evaluate(async () => (await import('/js/app.js')).engine.now())) > 0.2);
+await page.click('#play');
+step('audio buffer setting');
+
+// ---- Phone ----
+await page.setViewportSize({ width: 390, height: 844 });
+await page.reload();
+await page.waitForSelector('.clip');
+for (const tool of ['songstarter', 'publish', 'splitter', 'trainer']) {
+  await page.click('#add-square');
+  await page.click(`[data-tool="${tool}"]`);
+  await page.waitForTimeout(600);
+  const overflow = await evaluate(() => { const b = document.querySelector('#modal .modal-body'); return b.scrollWidth - b.clientWidth; });
+  assert.ok(overflow <= 1, `${tool} fits the phone (${overflow})`);
+  await shot(`phone-${tool}`);
+  await closeDialog();
+}
+step('tool screens fit a phone');
+
+assert.deepEqual(errors, []);
+step('no page errors');
+await browser.close();
+server.close();

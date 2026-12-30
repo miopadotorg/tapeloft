@@ -1,0 +1,134 @@
+// The sound library: instruments, packs, loops and one-shots.
+import { BAR, NOTE_NAMES, newNoteClip, newTrack } from './model.js';
+import { app, engine, edit, track, refresh } from './app.js';
+import { PRESETS, KITS } from './sound.js';
+import { LOOPS, SHOTS } from './loops.js';
+import { $, h, toast } from './dom.js';
+import { icon } from './icons.js';
+
+const filter = { text: '', instrument: '', genre: '' };
+const PACK_COLORS = ['#1fc16b', '#ffb014', '#ff6a13', '#2f95ff', '#b400ff', '#f02d1e', '#22d3e0', '#ff3f8e'];
+
+export const findLoop = (id) => LOOPS.find((l) => l.id === id) || SHOTS.find((l) => l.id === id) || null;
+
+// Pitched loops are written in A minor and move to the song's key.
+function shiftFor(loop) {
+  const { key } = app.project;
+  if (!loop.key || key.root < 0) return 0;
+  const minorRoot = key.scale === 'major' ? (key.root + 9) % 12 : key.root;
+  return ((minorRoot - loop.key.root + 18) % 12) - 6;
+}
+
+export function transposed(loop) {
+  const by = shiftFor(loop);
+  return by ? { ...loop, notes: loop.notes.map((n) => ({ ...n, p: n.p + by })) } : loop;
+}
+
+const keyText = (loop) => (loop.key ? `${NOTE_NAMES[(loop.key.root + shiftFor(loop) + 12) % 12]} min` : '');
+const soundName = (type, sound) => (type === 'drum' ? 'Drums' : PRESETS[sound].name);
+
+export function addLoop(loop, { trackId = null, beat = null } = {}) {
+  const p = app.project;
+  const fits = (t) => t && t.type === loop.type && (loop.type === 'drum' || t.sound === loop.sound);
+  const dropped = p.tracks.find((t) => t.id === trackId);
+  let t = dropped?.type === loop.type ? dropped : fits(track()) ? track() : p.tracks.find(fits);
+  const start = beat ?? (loop.oneShot ? Math.floor(engine.now() + 0.001) : Math.floor(engine.now() / BAR + 0.001) * BAR);
+  const beats = loop.oneShot ? 1 : loop.bars * 4;
+  const c = newNoteClip(start, 1, structuredClone(transposed(loop).notes), { name: loop.name, length: beats, pattern: beats });
+  edit(() => {
+    if (!t) {
+      t = newTrack(loop.type, p, { sound: loop.sound, name: soundName(loop.type, loop.sound) });
+      p.tracks.push(t);
+    }
+    t.clips.push(c);
+    app.trackId = t.id;
+    app.clipId = c.id;
+  }, { audio: true });
+  toast(`Added “${loop.name}” to ${t.name} at bar ${Math.floor(start / BAR) + 1}.`);
+}
+
+export function addInstrument(type, sound, name) {
+  const t = newTrack(type, app.project, { ...(sound ? { sound } : {}), ...(name ? { name } : {}) });
+  edit(() => { app.project.tracks.push(t); app.trackId = t.id; app.clipId = null; app.panel = 'source'; });
+  return t;
+}
+
+function row(loop) {
+  return h('div', {
+    class: 'loop', 'data-loop': loop.id, draggable: 'true',
+    ondragstart: (e) => e.dataTransfer.setData('text/loop', loop.id),
+    ondblclick: () => addLoop(loop)
+  },
+    h('button', { class: 'play-one', 'aria-label': `Listen to ${loop.name}`, onclick: () => engine.preview(transposed(loop), app.project.bpm) }, icon('play', 12)),
+    h('span', { class: 'loop-name' }, loop.name),
+    h('span', { class: 'loop-inst' }, loop.instrument),
+    h('span', { class: 'loop-bpm' }, loop.bpm ? String(loop.bpm) : ''),
+    h('span', { class: 'loop-key' }, keyText(loop)),
+    h('button', { class: 'add-one', 'aria-label': `Add ${loop.name}`, onclick: () => addLoop(loop) }, icon('plus', 16)));
+}
+
+function results() {
+  const tab = app.sideTab;
+  if (tab === 'instruments') {
+    const item = (label, sub, ic, fn, id) => h('button', { class: 'inst', 'data-inst': id, onclick: fn }, icon(ic, 20), h('span', {}, label), h('small', {}, sub));
+    const add = (type, sound, name) => () => { addInstrument(type, sound, name); if (matchMedia('(max-width: 820px)').matches) app.side = false; refresh(); };
+    return [
+      item('Voice / audio', 'Microphone or file', 'mic', add('audio'), 'audio'),
+      item('Sampler', '16 pads', 'sampler', add('sampler'), 'sampler'),
+      ...Object.entries(KITS).map(([id, k]) => item(k.name, 'Drum machine', 'drum', add('drum', id, 'Drums'), id)),
+      ...[...new Set(Object.values(PRESETS).map((s) => s.group))].flatMap((group) => [
+        h('h4', { class: 'inst-group' }, group),
+        ...Object.entries(PRESETS).filter(([, s]) => s.group === group).map(([id, s]) => item(s.name, group, 'piano', add('synth', id, s.name), id))
+      ])
+    ];
+  }
+  if (tab === 'packs') {
+    const genres = [...new Set(LOOPS.map((l) => l.genre))].sort();
+    return genres.map((genre, i) => h('button', {
+      class: 'pack', 'data-pack': genre, style: `--c:${PACK_COLORS[i % PACK_COLORS.length]}`,
+      onclick: () => { Object.assign(filter, { genre, instrument: '', text: '' }); app.sideTab = 'loops'; refresh(); }
+    }, h('b', {}, genre[0]), h('span', {}, `${genre} pack`), h('small', {}, `${LOOPS.filter((l) => l.genre === genre).length} loops`)));
+  }
+  const text = filter.text.trim().toLowerCase();
+  const list = (tab === 'shots' ? SHOTS : LOOPS).filter((l) => (!filter.instrument || l.instrument === filter.instrument)
+    && (!filter.genre || tab === 'shots' || l.genre === filter.genre)
+    && (!text || `${l.name} ${l.instrument} ${l.genre}`.toLowerCase().includes(text)));
+  return list.length ? list.map(row) : [h('p', { class: 'meta pad' }, 'No sounds match. Clear the search or filters.')];
+}
+
+const TABS = [['instruments', 'Instruments', 'piano'], ['packs', 'Packs', 'pads'], ['loops', 'Loops', 'loop'], ['shots', 'One Shots', 'wave']];
+let shell = null;
+
+function build() {
+  const list = h('div', { class: 'lib-list' });
+  const fill = () => list.replaceChildren(...results());
+  const select = (label, key, values) => h('select', {
+    'aria-label': label, id: `filter-${key}`, onchange: (e) => { filter[key] = e.target.value; fill(); }
+  }, h('option', { value: '' }, label), ...values.map((v) => h('option', { value: v }, v)));
+  const search = h('input', { type: 'search', id: 'search', placeholder: 'Search sounds', 'aria-label': 'Search sounds', oninput: (e) => { filter.text = e.target.value; fill(); } });
+  const tabs = h('div', { class: 'lib-tabs', role: 'tablist' },
+    ...TABS.map(([id, label, ic]) => h('button', {
+      role: 'tab', 'data-side': id, title: label, onclick: () => { app.sideTab = id; refresh(); }
+    }, icon(ic, 18), h('span', {}, label))),
+    h('button', { class: 'lib-close', 'aria-label': 'Close library', onclick: () => { app.side = false; engine.stopPreview(); refresh(); } }, icon('close', 18)));
+  const instrument = select('Instrument', 'instrument', [...new Set([...LOOPS, ...SHOTS].map((l) => l.instrument))].sort());
+  const genre = select('Genre', 'genre', [...new Set(LOOPS.map((l) => l.genre))].sort());
+  const filters = h('div', { class: 'lib-filters' },
+    h('label', { class: 'search' }, icon('search', 16), search),
+    h('div', { class: 'lib-selects' }, instrument, genre));
+  $('#library').replaceChildren(tabs, filters, list);
+  return { fill, tabs, filters, search, instrument, genre };
+}
+
+export function renderLibrary() {
+  const root = $('#library');
+  root.hidden = !app.side;
+  if (!app.side) return;
+  shell ??= build();
+  for (const b of shell.tabs.querySelectorAll('[data-side]')) b.setAttribute('aria-selected', String(b.dataset.side === app.sideTab));
+  shell.filters.hidden = app.sideTab === 'instruments' || app.sideTab === 'packs';
+  shell.search.value = filter.text;
+  shell.instrument.value = filter.instrument;
+  shell.genre.value = filter.genre;
+  shell.fill();
+}
