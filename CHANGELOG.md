@@ -2,6 +2,10 @@
 
 ## 1.5
 
+- Three buttons on the main screen: **Record voice**, **Play instrument**, **Make a beat**
+- Instrument and drum panels say what to do, have their own Record button, and **Write one for me** writes a beat, chords, bass line or melody
+- The red button asks what you want to record when the keys or pads are not on screen
+- Fixed small screens: mixer and sound library names, the note editor held sideways, bigger switches and Fx buttons, the add button no longer covering the drop box
 - Coming from BandLab: **Songs > Coming from BandLab?** makes a new song from the tracks you downloaded, one track per file, with the tempo you give
 - Fixed: importing several audio files at once stacked them all on one track
 

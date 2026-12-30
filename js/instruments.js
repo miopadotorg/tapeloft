@@ -3,10 +3,11 @@ import { app, engine, buffers, edit, track, refresh, storeAudio, flushSave } fro
 import { PRESETS, KITS, DRUM_LANES } from './sound.js';
 import { loadRecorded, offered } from './sampled.js';
 import { uid } from './model.js';
-import { h, toast } from './dom.js';
+import { h, toast, menu } from './dom.js';
 import { icon } from './icons.js';
 import { openMic } from './recorder.js';
 import { drawWave, isPhone, isShort } from './timeline.js';
+import { writePart } from './library.js';
 
 const held = new Map();
 export const recording = { notes: null, open: new Map() };
@@ -245,23 +246,43 @@ function samplerPads(t) {
       file));
 }
 
+// A button that reads Record, then Stop while recording.
+const recordButton = () => h('button', { class: 'pill rec-go', 'data-act': 'record', 'aria-pressed': String(!!app.recording) },
+  h('span', { class: 'go' }, 'Record'), h('span', { class: 'halt' }, 'Stop'));
+
+// What to do on an instrument, in one line.
+function coach(t) {
+  const drum = t.type === 'drum';
+  return h('div', { class: 'coach' },
+    h('p', {},
+      h('span', { class: 'go' }, `Tap the ${drum ? 'pads' : 'keys'} to try the sound. To keep it: Record, play, Stop.`),
+      h('span', { class: 'halt' }, `Recording. Tap the ${drum ? 'pads' : 'keys'} now, then Stop.`)),
+    recordButton(),
+    h('button', {
+      class: 'pill', id: 'write-part', onclick: (e) => (drum ? writePart(t, 'Drums') : menu(e.currentTarget,
+        [['Chords', 'Chords'], ['Bass', 'Bass line'], ['Melody', 'Melody']].map(([id, label]) => ({ id, label, run: () => writePart(t, id) }))))
+    }, 'Write one for me'));
+}
+
 export function sourcePanel(t) {
   if (t.type === 'audio') {
     return h('div', { class: 'pane center' },
-      h('button', { class: 'mic-button', 'data-act': 'record', 'aria-label': 'Record' }, icon('mic', 34)),
-      h('p', {}, 'Voice / audio'),
-      h('p', { class: 'meta' }, 'Press to record your microphone from the playhead. Wear headphones so the backing stays out of the take.'),
+      h('button', { class: 'mic-button', 'data-act': 'record', 'aria-label': 'Record', 'aria-pressed': String(!!app.recording) }, icon('mic', 34)),
+      h('p', { class: 'voice-says' },
+        h('span', { class: 'go' }, 'Press the red mic, then sing or speak.'),
+        h('span', { class: 'halt' }, 'Recording. Press the mic again to stop.')),
+      h('p', { class: 'meta' }, 'Allow the microphone if asked. Wear headphones so the music stays out of your recording.'),
       h('button', { class: 'pill', 'data-act': 'import' }, icon('file', 18), 'Import a file'));
   }
   if (t.type === 'sampler') return samplerPads(t);
   if (t.type === 'drum') {
-    return h('div', { class: 'pane instrument' }, chips(t, KITS),
+    return h('div', { class: 'pane instrument' }, coach(t), chips(t, KITS),
       h('div', { class: 'pads drums' }, ...DRUM_LANES.map((label, i) => playable(i, { class: 'pad', style: `--c:${t.color}` },
         h('span', {}, label), h('kbd', {}, KEYMAP[i].toUpperCase())))));
   }
   const shift = (by) => () => { octave = Math.min(6, Math.max(1, octave + by)); refresh(); };
   const base = (octave + 1) * 12;
-  return h('div', { class: 'pane instrument' }, soundPicker(t),
+  return h('div', { class: 'pane instrument' }, coach(t), soundPicker(t),
     h('div', { class: 'octave' },
       h('button', { class: 'cbtn', 'aria-label': 'Octave down', onclick: shift(-1) }, icon('left', 18)),
       h('span', {}, `Octave ${octave}`),

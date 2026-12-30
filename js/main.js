@@ -2,12 +2,12 @@
 import { BAR, newNoteClip, newProject, newTrack, uid, clamp, keyName } from './model.js';
 import { app, engine, buffers, hooks, edit, begin, end, track, onChange, refresh, undo, redo, flushSave, storeAudio, openProject, demoProject, setTempo } from './app.js';
 import * as storage from './storage.js';
-import { $, h, toast, menu } from './dom.js';
+import { $, h, toast, menu, modal } from './dom.js';
 import { icon } from './icons.js';
 import * as timeline from './timeline.js';
 import { deleteNote } from './editors.js';
 import { renderPanel, showPanel, updateMeters } from './panels.js';
-import { renderLibrary } from './library.js';
+import { renderLibrary, makeSomething } from './library.js';
 import { typingKey, recording, closeNote } from './instruments.js';
 import { addTrackDialog, keyDialog, songsDialog, settingsDialog, exportDialog, masteringScreen, metronomeDialog, recordOffset, watchDialog } from './screens.js';
 import { openMic } from './recorder.js';
@@ -167,6 +167,7 @@ async function toggleRecord() {
     t = newTrack('audio', app.project);
     edit(() => { app.project.tracks.push(t); app.trackId = t.id; });
   }
+  if (t.type !== 'audio' && !['source', 'midi'].includes(app.panel)) return askWhatToRecord(t);
   arming = true;
   try {
     engine.wake();
@@ -204,6 +205,14 @@ async function toggleRecord() {
   }
 }
 
+function askWhatToRecord(t) {
+  const choose = (fn) => () => { $('#modal').close(); fn(); };
+  $('#modal').className = '';
+  modal('What do you want to record?',
+    h('button', { class: 'pill white', id: 'record-voice', onclick: choose(() => { makeSomething('audio'); toggleRecord(); }) }, 'My voice (microphone)'),
+    h('button', { class: 'pill', id: 'record-notes', onclick: choose(() => timeline.openPanel('source')) }, `${t.type === 'synth' ? 'Notes on the keys' : 'Hits on the pads'} (${t.name})`));
+}
+
 async function stopRecording() {
   if (!take) return;
   const { trackId, mic, time, beat, looped } = take;
@@ -233,7 +242,7 @@ async function stopRecording() {
       const bars = Math.max(1, Math.ceil((last - start) / BAR - 0.02));
       const c = newNoteClip(start, bars, notes.map((n) => ({ ...n, s: n.s - start, d: Math.min(n.d, start + bars * BAR - n.s) })), { name: 'Take' });
       edit(() => { t.clips.push(c); app.clipId = c.id; app.trackId = t.id; app.panel = 'editor'; });
-    } else toast('No notes were played.');
+    } else toast('No notes were played. Tap the keys or pads while it is recording.');
   }
   engine.position = beat;
   refresh();
@@ -367,6 +376,8 @@ function bind() {
   document.addEventListener('click', (e) => {
     const act = e.target.closest('[data-act]');
     if (act) return ACTIONS[act.dataset.act]?.(act);
+    const make = e.target.closest('button[data-make]');
+    if (make) return makeSomething(make.dataset.make);
     const panel = e.target.closest('button[data-panel]');
     if (panel) showPanel(panel.dataset.panel);
   });

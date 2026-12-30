@@ -54,6 +54,45 @@ export function addInstrument(type, sound, name) {
   return t;
 }
 
+// "I want to sing / play / make a beat": go to an empty track of that kind, or make one.
+export function makeSomething(type) {
+  const t = [track(), ...app.project.tracks].find((x) => x?.type === type && !x.clips.length);
+  if (!t) return addInstrument(type);
+  app.trackId = t.id;
+  app.clipId = null;
+  app.panel = 'source';
+  refresh();
+  return t;
+}
+
+// For people who cannot play it themselves: a part written from musical rules, in the song's key.
+export async function writePart(t, part) {
+  const { idea } = await import('./generate.js');
+  const p = app.project;
+  const root = p.key.root < 0 ? 9 : p.key.root; // the ready-made loops are in A minor
+  const genre = p.key.root >= 0 && p.key.scale === 'major' ? 'Pop' : 'Hip hop';
+  const seed = [...p.id].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 100000, 7);
+  const bar = Math.floor(engine.now() / BAR + 0.001) * BAR;
+  // Pressing again swaps the part just written for another; anything else is left alone.
+  const old = t.clips.find((c) => c.written?.part === part && c.start >= bar);
+  const variant = old ? old.written.variant + 1 : 0;
+  const made = idea(genre, seed + variant, root).parts.find((x) => x.name === part);
+  const beats = made.bars * 4;
+  const length = 16;
+  const taken = t.clips.some((c) => c !== old && c.start < bar + length && c.start + c.length > bar);
+  const start = old ? old.start : taken ? Math.ceil(Math.max(...t.clips.map((c) => c.start + (c.length || 0))) / BAR) * BAR : bar;
+  const c = newNoteClip(start, 1, structuredClone(made.notes), { name: `${part === 'Drums' ? 'Beat' : part} (written)`, length, pattern: beats, written: { part, variant } });
+  edit(() => {
+    if (old) t.clips.splice(t.clips.indexOf(old), 1);
+    // A bass line on an otherwise empty track gets a bass to play it.
+    if (part === 'Bass' && !t.clips.length) t.sound = made.sound;
+    t.clips.push(c);
+    app.trackId = t.id;
+    app.clipId = c.id;
+  }, { audio: true });
+  toast(`Wrote ${part === 'Drums' ? 'a beat' : part === 'Bass' ? 'a bass line' : part === 'Chords' ? 'some chords' : 'a melody'}. Press play to hear it, or press the same button for another.`);
+}
+
 function row(loop) {
   return h('div', {
     class: 'loop', 'data-loop': loop.id, draggable: 'true',

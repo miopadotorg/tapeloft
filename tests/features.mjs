@@ -714,6 +714,32 @@ await page.setInputFiles('#file', stems.slice(0, 2));
 await until(page, async () => (await import('/js/app.js')).app.project.tracks.length === 5);
 step('several recordings import as one track each');
 
+// Someone new: plain ways in, and the red button never records something that is out of sight.
+await page.click('[data-make="audio"]');
+await page.waitForSelector('.mic-button');
+assert.equal(await run('return app.project.tracks.find((t) => t.id === app.trackId).type;'), 'audio');
+await page.click('[data-make="synth"]');
+await page.waitForSelector('#write-part');
+const targetTrack = () => run('const t = app.project.tracks.find((x) => x.id === app.trackId); return [t.type, t.clips.length, t.clips.map((c) => c.name)];');
+assert.deepEqual(await targetTrack(), ['synth', 0, []]);
+for (let i = 0; i < 2; i++) {
+  await page.click('#write-part');
+  await page.click('[data-item="Bass"]');
+  await until(page, async () => (await import('/js/app.js')).app.project.tracks.some((t) => t.clips.some((c) => c.written)));
+  await page.waitForTimeout(300);
+}
+assert.deepEqual(await targetTrack(), ['synth', 1, ['Bass (written)']]); // the second press swaps it, not stacks it
+await page.click('[data-make="drum"]');
+await page.click('#write-part');
+await until(page, async () => (await import('/js/app.js')).app.project.tracks.some((t) => t.type === 'drum' && t.clips.some((c) => c.written)));
+await run('(await import("/js/timeline.js")).openPanel("effects");');
+await page.click('#record');
+await page.waitForSelector('#record-notes');
+assert.equal(await run('return !!app.recording;'), false);
+await page.click('#record-notes');
+await page.waitForSelector('#panel .coach');
+step('make buttons, written parts and the record question');
+
 // A phone held sideways: the panel gets the whole space, whatever the phone's width.
 const phone = await browser.newContext({ viewport: { width: 915, height: 412 }, hasTouch: true, isMobile: true });
 const small = await phone.newPage();
