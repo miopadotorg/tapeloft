@@ -73,6 +73,17 @@ export function zipFiles(files) {
   const end = record(22, [[0, 0x06054b50, 4], [8, files.length, 2], [10, files.length, 2], [12, listed, 4], [16, offset, 4]]);
   return new Blob([...body, ...directory, end], { type: 'application/zip' });
 }
+// The names of a set of files as track names: "My Song - Drums.wav" and "My Song - Bass.wav"
+// become "Drums" and "Bass" in a song called "My Song".
+export function stemNames(files) {
+  const bare = files.map((f) => f.replace(/\.[^.]+$/, ''));
+  let same = 0;
+  while (bare.length > 1 && same < bare[0].length && bare.every((s) => s[same] === bare[0][same])) same++;
+  const shared = bare[0]?.slice(0, same).match(/^(.*?)(?: - | – |_)(?:.*(?: - | – |_))?/);
+  const cut = shared?.[0].length || 0;
+  return { song: shared?.[0].replace(/( - | – |_)$/, '') || '', tracks: bare.map((s) => s.slice(cut).trim() || s) };
+}
+
 export const zipOne = (name, data) => zipFiles([[name, data]]);
 
 const toBase64 = (bytes) => {

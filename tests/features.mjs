@@ -690,6 +690,30 @@ await run(`app.panel = 'mixer'; A.refresh();`);
 await until(page, async () => (await import('/js/app.js')).track().pads[0].name === 'Recording');
 step('looper in 3/4, takeover by other screens and pad recording');
 
+// Coming from another studio: several recordings become one track each, in a new song.
+await page.reload();
+await page.waitForSelector('.clip');
+const wav = (hz) => {
+  const rate = 8000; const n = rate; const b = Buffer.alloc(44 + n * 2);
+  b.write('RIFF'); b.writeUInt32LE(36 + n * 2, 4); b.write('WAVEfmt ', 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22);
+  b.writeUInt32LE(rate, 24); b.writeUInt32LE(rate * 2, 28); b.writeUInt16LE(2, 32); b.writeUInt16LE(16, 34); b.write('data', 36); b.writeUInt32LE(n * 2, 40);
+  for (let i = 0; i < n; i++) b.writeInt16LE(Math.round(8000 * Math.sin((2 * Math.PI * hz * i) / rate)), 44 + i * 2);
+  return b;
+};
+const stems = ['Drums', 'Bass', 'Vocals'].map((name, i) => ({ name: `My Song - ${name}.wav`, mimeType: 'audio/wav', buffer: wav(200 + i * 100) }));
+await page.click('[data-act="songs"]');
+await page.click('#bring-song');
+await page.fill('#bring-bpm', '87');
+await page.setInputFiles('#bring-files', stems);
+await until(page, async () => (await import('/js/app.js')).app.project.tracks.length === 3);
+await until(page, async () => (await import('/js/app.js')).app.project.bpm === 87);
+assert.deepEqual(await run('return [app.project.name, app.project.tracks.map((t) => t.name), app.project.tracks.map((t) => t.clips.map((c) => c.start))];'),
+  ['My Song', ['Bass', 'Drums', 'Vocals'], [[0], [0], [0]]]);
+// Dropping files into an open song keeps them apart too.
+await page.setInputFiles('#file', stems.slice(0, 2));
+await until(page, async () => (await import('/js/app.js')).app.project.tracks.length === 5);
+step('several recordings import as one track each');
+
 // A phone held sideways: the panel gets the whole space, whatever the phone's width.
 const phone = await browser.newContext({ viewport: { width: 915, height: 412 }, hasTouch: true, isMobile: true });
 const small = await phone.newPage();

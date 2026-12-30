@@ -1,5 +1,5 @@
 // App shell: header, transport, recording, import and shortcuts.
-import { BAR, newNoteClip, newTrack, uid, clamp, keyName } from './model.js';
+import { BAR, newNoteClip, newProject, newTrack, uid, clamp, keyName } from './model.js';
 import { app, engine, buffers, hooks, edit, begin, end, track, onChange, refresh, undo, redo, flushSave, storeAudio, openProject, demoProject, setTempo } from './app.js';
 import * as storage from './storage.js';
 import { $, h, toast, menu } from './dom.js';
@@ -11,7 +11,7 @@ import { renderLibrary } from './library.js';
 import { typingKey, recording, closeNote } from './instruments.js';
 import { addTrackDialog, keyDialog, songsDialog, settingsDialog, exportDialog, masteringScreen, metronomeDialog, recordOffset, watchDialog } from './screens.js';
 import { openMic } from './recorder.js';
-import { readProjectFile } from './files.js';
+import { readProjectFile, stemNames } from './files.js';
 import { takeClip } from './takes.js';
 import { parseMidi } from './midi.js';
 import { available, markRead } from './collab.js';
@@ -269,7 +269,14 @@ async function importMidi(file) {
   toast(`Imported ${name}.${empty || !bpm ? '' : ` The file was written at ${bpm} bpm.`}`);
 }
 
-async function importFiles(files) {
+// Several recordings at once are the tracks of one song: each gets its own track, and they start together.
+async function importFiles(chosen, { ownTracks = false } = {}) {
+  const isAudio = (f) => !/\.(json|midi?)$/i.test(f.name);
+  const files = [...chosen].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+  const audio = files.filter(isAudio);
+  const apart = ownTracks || audio.length > 1;
+  const names = stemNames(audio.map((f) => f.name)).tracks;
+  let together = null;
   for (const file of files) {
     try {
       const lower = file.name.toLowerCase();
@@ -285,13 +292,14 @@ async function importFiles(files) {
       }
       if (/\.midi?$/.test(lower)) { await importMidi(file); continue; }
       const buffer = await decode(await file.arrayBuffer());
-      let t = track()?.type === 'audio' ? track() : null;
+      const name = names[audio.indexOf(file)];
+      let t = !apart && track()?.type === 'audio' ? track() : null;
       if (!t) {
-        t = newTrack('audio', app.project);
+        t = newTrack('audio', app.project, apart ? { name: name.slice(0, 30) } : {});
         edit(() => app.project.tracks.push(t));
       }
-      const start = Math.floor(engine.now() / BAR) * BAR;
-      await addAudioClip(t, buffer, file.name.replace(/\.[^.]+$/, ''), start);
+      together ??= Math.floor(engine.now() / BAR) * BAR;
+      await addAudioClip(t, buffer, name, together);
     } catch (err) {
       console.warn(err);
       toast(err.message?.includes('Tapeloft') ? err.message : `Could not read ${file.name}. Use audio (WAV, MP3, OGG, M4A), MIDI or a Tapeloft project file.`);
@@ -323,7 +331,14 @@ const ACTIONS = {
   ]),
   settings: settingsDialog,
   key: keyDialog,
-  songs: () => songsDialog(stopRecording),
+  songs: () => songsDialog(stopRecording, async (files, bpm) => {
+    await stopRecording();
+    await openProject(newProject(stemNames(files.map((f) => f.name)).song || 'Song from BandLab'));
+    await importFiles(files, { ownTracks: true });
+    if (bpm) setTempo(bpm);
+    const made = app.project.tracks.length;
+    toast(made ? `Brought in ${made} track${made > 1 ? 's' : ''}.` : 'None of those files could be read.');
+  }),
   save: async () => { await flushSave(); toast(storage.persistent ? 'Saved in this browser.' : 'Browser storage is blocked. Export a project file to keep this song.'); },
   export: exportDialog,
   import: () => $('#file').click(),

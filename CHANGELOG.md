@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.5
+
+- Coming from BandLab: **Songs > Coming from BandLab?** makes a new song from the tracks you downloaded, one track per file, with the tempo you give
+- Fixed: importing several audio files at once stacked them all on one track
+
 ## 1.4.2
 
 Phone:

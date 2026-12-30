@@ -88,7 +88,31 @@ let offset = 0;
 try { offset = Number(localStorage.getItem('tapeloft.offset')) || 0; } catch { /* storage blocked */ }
 export const recordOffset = () => offset;
 
-export async function songsDialog(beforeOpen) {
+// BandLab has no project file that others can read, so a song moves over track by track.
+function bringSongDialog(bring) {
+  const tempo = h('input', { type: 'number', id: 'bring-bpm', class: 'field-input', min: 40, max: 240, placeholder: '120' });
+  const file = h('input', {
+    type: 'file', id: 'bring-files', hidden: true, multiple: true, accept: 'audio/*,.mid,.midi',
+    onchange: (e) => {
+      const files = [...e.target.files];
+      if (!files.length) return;
+      $('#modal').close();
+      bring(files, Number(tempo.value));
+    }
+  });
+  screen('', 'Bring a song from BandLab', null,
+    h('p', {}, 'Tapeloft cannot open a BandLab project, but it can take its tracks.'),
+    h('ol', { class: 'steps' },
+      h('li', {}, 'In BandLab on the web, open your song, then Project, Download, Tracks. Download each track as WAV.'),
+      h('li', {}, 'To keep editing notes, export that track from its ⋯ menu as MIDI instead.'),
+      h('li', {}, 'Choose all the downloaded files here at once. Each becomes its own track in a new song.')),
+    h('div', { class: 'fields' }, h('label', {}, h('span', {}, 'Tempo in BandLab (bpm)'), tempo)),
+    h('p', { class: 'meta' }, 'BandLab effects, instruments and automation do not come across as settings you can change.'),
+    h('button', { class: 'pill white', id: 'bring-choose', onclick: () => file.click() }, 'Choose the files'),
+    file);
+}
+
+export async function songsDialog(beforeOpen, bring) {
   await flushSave();
   const list = (await storage.all('projects')).sort((a, b) => b.updated - a.updated);
   const open = async (p) => { close(); await beforeOpen(); await openProject(p); };
@@ -104,6 +128,7 @@ export async function songsDialog(beforeOpen) {
       }, 'New song'),
       h('button', { class: 'pill', onclick: () => open(demoProject()) }, 'New demo song'),
       h('button', { class: 'pill', onclick: () => { close(); $('#file').click(); } }, 'Open a file'),
+      h('button', { class: 'pill', id: 'bring-song', onclick: () => bringSongDialog(bring) }, 'Coming from BandLab?'),
       h('button', { class: 'pill', onclick: helpDialog }, 'Help')),
     !storage.persistent && h('p', { class: 'meta' }, 'Browser storage is blocked, so songs last only until you close this tab. Export a project file to keep your work.'),
     ...list.map((rec) => {
