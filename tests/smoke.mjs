@@ -7,6 +7,15 @@ import { extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
 
+// Recording starts once the backing has been prepared. (page.waitForFunction does not await async functions.)
+async function until(page, fn, arg, { timeout = 60000 } = {}) {
+  const end = Date.now() + timeout;
+  while (!await page.evaluate(fn, arg)) {
+    if (Date.now() > end) throw new Error(`Timed out waiting for ${fn}`);
+    await page.waitForTimeout(100);
+  }
+}
+
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
 const root = fileURLToPath(new URL('..', import.meta.url));
@@ -58,7 +67,8 @@ assert.ok(peak.seconds > 20);
 step(`offline mix has signal (peak ${peak.p.toFixed(2)}, ${peak.seconds.toFixed(1)} s)`);
 
 await page.click('#play');
-await page.waitForTimeout(1500);
+await until(page, async () => (await import('/js/app.js')).engine.playing);
+await page.waitForTimeout(1700);
 assert.ok((await state()).position > 1.5);
 await page.click('#stop');
 step('transport plays and stops');
@@ -97,6 +107,7 @@ step('loop library adds a track');
 await page.click('#add-track');
 await page.click('.track-type[data-type="audio"]');
 await page.click('#record');
+await until(page, async () => (await import('/js/app.js')).app.recording);
 await page.waitForTimeout(2200);
 await page.click('#record');
 await page.click('#tabs [data-panel="editor"]');
@@ -108,6 +119,7 @@ await page.click('.row:nth-child(4) .head .track-name');
 await page.click('#tabs [data-panel="source"]');
 const keyNotes = (await state()).tracks[2];
 await page.keyboard.press('r');
+await until(page, async () => (await import('/js/app.js')).app.recording);
 await page.waitForTimeout(500);
 for (const k of ['a', 'd', 'g']) await page.keyboard.press(k, { delay: 200 });
 await page.keyboard.press('Space');

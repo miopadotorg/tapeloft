@@ -71,8 +71,9 @@ function updateHistory() {
 
 function updateTransport() {
   each('play', (el) => {
-    setIcon(el, engine.playing ? 'pause' : 'play');
-    el.setAttribute('aria-label', engine.playing ? 'Pause' : 'Play');
+    setIcon(el, engine.playing || preparing ? 'pause' : 'play');
+    el.setAttribute('aria-label', engine.playing ? 'Pause' : preparing ? 'Cancel' : 'Play');
+    el.classList.toggle('preparing', preparing);
   });
   each('record', (el) => {
     el.setAttribute('aria-pressed', String(!!take));
@@ -116,12 +117,40 @@ function frame() {
 async function togglePlay() {
   if (take) return stopRecording();
   if (engine.playing) engine.pause();
-  else engine.play();
+  else if (preparing) preparing = false; // pressed again while waiting: never mind
+  else {
+    engine.wake();
+    if (!await readyToPlay()) return updateTransport();
+    engine.play();
+  }
   updateTransport();
+}
+
+// With smooth playback the song is rendered before it starts. Resolves false if cancelled meanwhile.
+let preparing = false;
+async function readyToPlay() {
+  if (!engine.canSmooth() || engine.mixReady()) return true;
+  preparing = true;
+  updateTransport();
+  const slow = setInterval(() => {
+    const done = engine.rendering?.progress;
+    if (preparing) toast(`Preparing smooth playback… ${done ? `${Math.round(done * 100)}%` : ''}`);
+  }, 800);
+  try {
+    await engine.prepare();
+  } catch (err) {
+    console.warn(err);
+    toast('Could not prepare the song, so it is playing live.');
+  }
+  clearInterval(slow);
+  const wanted = preparing;
+  preparing = false;
+  return wanted;
 }
 
 function stop() {
   if (take) return stopRecording();
+  preparing = false;
   const wasPlaying = engine.playing;
   engine.pause();
   if (!wasPlaying) engine.position = 0;
@@ -139,7 +168,7 @@ function toStart() {
 let arming = false;
 async function toggleRecord() {
   if (take) return stopRecording();
-  if (arming) return;
+  if (arming) { preparing = false; return updateTransport(); } // pressed again: never mind
   let t = track();
   if (!t) {
     t = newTrack('audio', app.project);
@@ -148,6 +177,10 @@ async function toggleRecord() {
   arming = true;
   try {
     engine.wake();
+    engine.pause();
+    preparing = false;
+    // Have the backing rendered before the take starts, so that it plays cleanly under it.
+    if (!await readyToPlay()) return;
     let mic = null;
     if (t.type === 'audio') {
       await flushSave();

@@ -622,3 +622,6 @@ kbd { font: 600 9px var(--font); opacity: .55; }
 meter#mic-level { width: 100%; height: 18px; }
 .credits { padding-left: 18px; color: var(--muted); font-size: 12px; display: grid; gap: 6px; }
 .idea-list { display: flex; flex-direction: column; gap: 10px; }
+/* Waiting for smooth playback to be ready. */
+.preparing { animation: preparing 0.8s ease-in-out infinite alternate; }
+@keyframes preparing { to { opacity: 0.35; } }

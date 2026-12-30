@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.1
+
+- Smooth playback, on by default: the song is rendered first and played as one recording, so a slow device cannot stutter. **Settings > Playback** switches back to live.
+- Long songs render several times faster, which also speeds up export
+
 ## 1.1
 
 - 128 recorded instruments (FluidR3 GM), 20 of them bundled

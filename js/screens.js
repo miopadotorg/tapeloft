@@ -3,7 +3,7 @@ import { VERSION } from './version.js';
 import { NOTE_NAMES, newNoteClip, newProject, newTrack, uid, clamp, keyName } from './model.js';
 import { app, engine, buffers, edit, begin, end, track, refresh, openProject, demoProject, flushSave, setTempo } from './app.js';
 import * as storage from './storage.js';
-import { renderMix, createMaster, limiterNode, MASTER_PRESETS, BUFFERS, bufferSetting } from './engine.js';
+import { renderMix, createMaster, limiterNode, MASTER_PRESETS, BUFFERS, bufferSetting, PLAYBACK, playbackSetting } from './engine.js';
 import { encodeWav, encodeMp3, zipOne, projectFile, saveFile, isHosted } from './files.js';
 import { $, h, modal, slider } from './dom.js';
 import { icon } from './icons.js';
@@ -144,6 +144,15 @@ export function settingsDialog() {
       oninput: (v) => { offset = v; try { localStorage.setItem('tapeloft.offset', v); } catch { /* storage blocked */ } }
     }),
     h('p', { class: 'meta' }, 'Raise the delay fix if your recordings land late.'),
+    h('div', { class: 'fields' }, h('label', {}, h('span', {}, 'Playback'), h('select', {
+      id: 'set-playback', value: playbackSetting(), onchange: (e) => {
+        try { localStorage.setItem('tapeloft.playback', e.target.value); } catch { /* storage blocked */ }
+        engine.pause();
+        engine.freshenSoon(0);
+        refresh();
+      }
+    }, ...Object.entries(PLAYBACK).map(([id, name]) => h('option', { value: id }, name))))),
+    h('p', { class: 'meta' }, 'Smooth renders the song first, so a slow device cannot stutter; a change is heard a moment later. Live makes every sound as it plays.'),
     h('div', { class: 'fields' }, h('label', {}, h('span', {}, 'Audio buffer'), h('select', {
       id: 'set-buffer', value: bufferSetting(), onchange: (e) => {
         try { localStorage.setItem('tapeloft.buffer', e.target.value); } catch { /* storage blocked */ }

@@ -29,6 +29,7 @@ export const app = {
 };
 
 export const engine = new Engine(() => app.project, buffers);
+engine.holdOff = () => !!app.recording;
 
 export const track = () => app.project.tracks.find((t) => t.id === app.trackId) || null;
 export const clip = () => track()?.clips.find((c) => c.id === app.clipId) || null;

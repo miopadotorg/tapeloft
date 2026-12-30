@@ -283,8 +283,33 @@ export function bufferSetting() {
   return matchMedia('(pointer: coarse)').matches ? 'large' : 'medium';
 }
 
+// Smooth playback renders the whole song to audio first and plays that one recording, so a slow
+// device cannot stutter. Live playback makes every sound as it goes, so edits are heard at once.
+export const PLAYBACK = { smooth: 'Smooth (no stuttering)', live: 'Live (edits heard at once)' };
+export function playbackSetting() {
+  try {
+    const saved = localStorage.getItem('tapeloft.playback');
+    if (saved in PLAYBACK) return saved;
+  } catch { /* storage blocked */ }
+  return 'smooth';
+}
+
+// Longer songs than this would need too much memory to hold as one recording.
+const SMOOTH_LIMIT = 8 * 60;
+
+// Everything about a song that changes how it sounds.
+export function mixKey(p) {
+  // A track with nothing on it makes no sound, so adding one to record into does not count.
+  const tracks = p.tracks.filter((t) => t.clips.length || t.solo).map(({ name, color, preset, autoParam, ...sound }) => sound);
+  return JSON.stringify([p.id, p.bpm, p.sig, p.swing, p.master, p.loop.on ? p.loop.end : 0, tracks]);
+}
+
 export class Engine {
   constructor(getProject, buffers) {
+    this.mix = null;
+    this.rendering = null;
+    // Set by the app to say when a render would get in the way, such as during a recording.
+    this.holdOff = () => false;
     this.getProject = getProject;
     this.buffers = buffers;
     this.graph = null;
@@ -318,7 +343,69 @@ export class Engine {
     return this.graph;
   }
 
-  sync() { this.graph?.sync(this.getProject()); }
+  sync() {
+    this.graph?.sync(this.getProject());
+    this.freshenSoon();
+  }
+
+  get smooth() { return playbackSetting() === 'smooth'; }
+
+  // Whether a recording of the song as it is now is ready to play.
+  mixReady() { return this.mix?.key === mixKey(this.getProject()); }
+
+  canSmooth() {
+    const p = this.getProject();
+    const beats = songEnd(p);
+    return this.smooth && beats > 0 && (beats * 60) / p.bpm <= SMOOTH_LIMIT;
+  }
+
+  // Render the song to audio, unless that has been done already.
+  async prepare() {
+    // Loops again if the song was edited while it rendered.
+    for (;;) {
+      if (!this.canSmooth() || this.mixReady()) return;
+      const p = this.getProject();
+      const key = mixKey(p);
+      if (this.rendering?.key !== key) {
+        const copy = structuredClone(p);
+        const job = { key, progress: 0 };
+        this.rendering = job;
+        job.done = renderMix(copy, this.buffers, {
+          beats: copy.loop.on ? copy.loop.end : 0,
+          onProgress: (fraction) => { job.progress = fraction; },
+          // A newer render replaces this one, so it need not finish.
+          wanted: () => this.rendering === job
+        });
+        job.done.catch(() => {});
+      }
+      const job = this.rendering;
+      try {
+        const buffer = await job.done;
+        if (this.rendering === job) {
+          this.mix = { key, buffer, id: p.id, bpm: JSON.parse(key)[1] };
+          this.rendering = null;
+          return;
+        }
+      } catch (err) {
+        if (this.rendering === job) { this.rendering = null; throw err; }
+      }
+    }
+  }
+
+  // After an edit, make the new recording once things have been quiet for a moment. A song that is
+  // playing carries on with the old one until then.
+  freshenSoon(delay = 700) {
+    clearTimeout(this.freshening);
+    if (!this.smooth) return;
+    this.freshening = setTimeout(async () => {
+      if (!this.canSmooth() || this.mixReady()) return;
+      // Rendering while recording could make the microphone drop samples.
+      if (this.holdOff()) return this.freshenSoon(2000);
+      try { await this.prepare(); } catch (err) { console.warn(err); return; }
+      if (!this.mixReady()) return this.freshenSoon();
+      if (this.playing) this.swapMix();
+    }, delay);
+  }
 
   setMuted(muted) {
     this.muted = muted;
@@ -344,9 +431,56 @@ export class Engine {
     this.cursorTime = t0;
     this.fresh = true;
     this.playing = true;
+    // An older recording of this song still beats stuttering; tempo changes would put it out of step.
+    this.fromMix = this.canSmooth() && this.mix?.id === p.id && this.mix.bpm === p.bpm;
+    if (this.fromMix) this.startMix(t0, start, !noLoop);
     this.tick();
     this.timer = setInterval(() => this.tick(), 25);
     return { time: t0, beat: start };
+  }
+
+  // Play the rendered song from `beat`, going round the loop if it is on.
+  startMix(time, beat, mayLoop) {
+    const p = this.getProject();
+    const spb = 60 / p.bpm;
+    const { buffer } = this.mix;
+    const from = beat * spb;
+    if (from >= buffer.duration) return;
+    const source = this.ctx.createBufferSource();
+    source.buffer = buffer;
+    if (mayLoop && p.loop.on && beat < p.loop.end) {
+      source.loop = true;
+      source.loopStart = p.loop.start * spb;
+      source.loopEnd = Math.min(buffer.duration, p.loop.end * spb);
+    }
+    const edge = this.ctx.createGain();
+    edge.gain.setValueAtTime(0, time);
+    edge.gain.linearRampToValueAtTime(1, time + 0.005);
+    source.connect(edge).connect(this.graph.meter);
+    source.start(time, from);
+    source.onended = () => edge.disconnect();
+    const voice = {
+      mix: true,
+      end: source.loop ? Infinity : time + buffer.duration - from,
+      release() {},
+      kill(t) {
+        if (t >= time) fadeNow(edge.gain, t);
+        voice.end = t < time ? time : t + 0.04;
+        source.stop(voice.end);
+      }
+    };
+    this.voices.add(voice);
+  }
+
+  // Change to the newest recording while playing, without a gap.
+  swapMix() {
+    if (!this.fromMix) return this.resync();
+    const t = this.ctx.currentTime + 0.06;
+    let segment = this.segments[0];
+    for (const s of this.segments) if (s.t <= t) segment = s;
+    const beat = segment.beat + Math.max(0, t - segment.t) * (this.getProject().bpm / 60);
+    for (const v of this.voices) if (v.mix) v.kill(t);
+    this.startMix(t, beat, !this.noLoop);
   }
 
   tick() {
@@ -363,7 +497,7 @@ export class Engine {
       const hardStop = looping ? this.cursorTime + (p.loop.end - this.cursor) * spb : Infinity;
       // After a long stall, skip what is already past instead of playing it all at once.
       const missed = this.cursorTime + (to - this.cursor) * spb < this.ctx.currentTime - 0.05;
-      if (!missed) {
+      if (!missed && !this.fromMix) {
         scheduleSpan(this.graph, p, this.buffers, {
           from: this.cursor, to, time: this.cursorTime, overlap: this.fresh, hardStop, voices: this.voices
         });
@@ -461,17 +595,35 @@ export class Engine {
   }
 }
 
-export async function renderMix(project, buffers) {
+// `beats` makes the result at least that long, for a loop that reaches past the last clip.
+export async function renderMix(project, buffers, { beats = 0, onProgress, wanted } = {}) {
   const spb = 60 / project.bpm;
-  const end = songEnd(project);
+  const end = songEnd(project) && Math.max(songEnd(project), beats);
   if (!end) throw new Error('This song has no clips yet. Add a clip, then export.');
   await loadSounds(project);
   const rate = 44100;
   const ctx = new OfflineAudioContext(2, Math.ceil((end * spb + 2.5) * rate), rate);
   const graph = buildGraph(ctx);
   graph.sync(project, true);
-  scheduleSpan(graph, project, buffers, { from: 0, to: end, time: 0, overlap: true, voices: new Set() });
-  const mix = await ctx.startRendering();
+  // Making every note up front is very slow for a long song, because each one costs time until it
+  // has finished. So pause the render now and then to add the next few notes. (Firefox cannot pause
+  // one, and gets them all at the start.)
+  const voices = new Set();
+  const span = typeof ctx.suspend === 'function' ? Math.max(1, Math.round(1 / spb)) : end;
+  const schedule = (from) => scheduleSpan(graph, project, buffers, { from, to: Math.min(end, from + span), time: from * spb, overlap: from === 0, voices });
+  let abandon;
+  const abandoned = new Promise((_, reject) => { abandon = reject; });
+  for (let from = span; from < end; from += span) {
+    ctx.suspend(from * spb - 0.05).then(() => {
+      // Never resuming is how a render is dropped.
+      if (wanted && !wanted()) return abandon(new Error('This render was replaced.'));
+      onProgress?.(from / end);
+      schedule(from);
+      ctx.resume();
+    });
+  }
+  schedule(0);
+  const mix = await Promise.race([ctx.startRendering(), abandoned]);
   // The limiter is not a brick wall, so turn the whole mix down rather than let an export clip.
   const channels = [...Array(mix.numberOfChannels).keys()].map((i) => mix.getChannelData(i));
   let peak = 0;

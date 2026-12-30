@@ -11,6 +11,15 @@ import { fileURLToPath } from 'node:url';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
+
+// page.waitForFunction does not await an async function (a promise already counts as true), so poll here.
+async function until(page, fn, arg, { timeout = 30000 } = {}) {
+  const end = Date.now() + timeout;
+  while (!await page.evaluate(fn, arg)) {
+    if (Date.now() > end) throw new Error(`Timed out waiting for ${fn}`);
+    await page.waitForTimeout(100);
+  }
+}
 const { AI_MODULES, AI_MODEL, SHOTS } = process.env;
 const root = path.resolve(fileURLToPath(import.meta.url), '../..');
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' };
@@ -108,7 +117,7 @@ await shot('ai-songstarter');
 await page.click('.idea .round >> nth=0');
 await page.waitForSelector('.idea .round:has(svg)');
 await page.click('.idea .pill >> nth=0');
-await page.waitForFunction(async () => (await import('/js/app.js')).app.project.tracks.length === 4);
+await until(page, async () => (await import('/js/app.js')).app.project.tracks.length === 4);
 const written = await page.evaluate(async () => (await import('/js/app.js')).app.project.tracks.map((t) => t.clips[0].notes.length));
 assert.ok(written.every((n) => n >= 4), String(written));
 ok('the AI models write a song idea that opens in the studio');

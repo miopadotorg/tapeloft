@@ -9,6 +9,15 @@ import { fileURLToPath } from 'node:url';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
+
+// page.waitForFunction does not await an async function (a promise already counts as true), so poll here.
+async function until(page, fn, arg, { timeout = 30000 } = {}) {
+  const end = Date.now() + timeout;
+  while (!await page.evaluate(fn, arg)) {
+    if (Date.now() > end) throw new Error(`Timed out waiting for ${fn}`);
+    await page.waitForTimeout(100);
+  }
+}
 const { SUPABASE_URL, SUPABASE_KEY, SUPABASE_LIB, SHOTS, LAME_PATH } = process.env;
 assert.ok(SUPABASE_URL && SUPABASE_KEY && SUPABASE_LIB, 'Set SUPABASE_URL, SUPABASE_KEY and SUPABASE_LIB');
 const root = path.resolve(fileURLToPath(import.meta.url), '../..');
@@ -146,7 +155,7 @@ ok('other people’s posts, files, songs and messages are protected');
 await tab(bo, 'feed');
 await bo.click('[data-filter="new"]');
 await bo.locator(`[data-post="${track}"] button:has-text("Remix")`).click();
-await bo.waitForFunction(async (t) => (await import('/js/app.js')).app.project.name === `${t} (remix)`, track);
+await until(bo, async (t) => (await import('/js/app.js')).app.project.name === `${t} (remix)`, track);
 ok('Bo remixes the song into a copy of their own');
 
 await ann.click('.modal-head .btn');
@@ -156,7 +165,7 @@ await ann.click('#cloud-upload');
 await ann.waitForSelector('[data-cloud]', { timeout: 60000 });
 await ann.evaluate(async () => { const { edit, app } = await import('/js/app.js'); edit(() => { app.project.name = 'Changed locally'; }); });
 await ann.locator('[data-cloud] button:has-text("Open")').first().click();
-await ann.waitForFunction(async () => (await import('/js/app.js')).app.project.name === 'First light (demo)', null, { timeout: 30000 });
+await until(ann, async () => (await import('/js/app.js')).app.project.name === 'First light (demo)', null, { timeout: 30000 });
 ok('a cloud song uploads and opens again');
 
 await open(ann);

@@ -1,6 +1,6 @@
 # Tapeloft
 
-Version 1.1. See [CHANGELOG.md](CHANGELOG.md).
+Version 1.1.1. See [CHANGELOG.md](CHANGELOG.md).
 
 A multitrack music studio that runs in the browser: an original alternative to online studios such as BandLab. It is a static site with no build step and no server code.
 
@@ -60,7 +60,11 @@ Three tools can use trained models. They run in the browser on your own device; 
 
 20 common ones ship with the app (`samples/`, about 8 MB). The other 108 download from GitHub the first time they are used, and a synth stands in until they arrive. Drum kits are still synthesized.
 
-If playback crackles, open **Settings** and set **Audio buffer** to Large. Phones use it by default.
+### Playback
+
+**Smooth** playback is the default: the song is rendered to audio first, then played as one recording, so a slow device cannot stutter. The first play after a change waits for that (a few seconds; longer for long songs on a phone), and a change made while playing is heard a moment later. **Settings > Playback > Live** makes every sound as it plays instead. Songs over 8 minutes always play live.
+
+If playback still crackles, set **Audio buffer** to Large. Phones use it by default.
 
 ## Collaboration
 

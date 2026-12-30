@@ -9,6 +9,15 @@ import assert from 'node:assert/strict';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
+
+// page.waitForFunction does not await an async function (a promise already counts as true), so poll here.
+async function until(page, fn, arg, { timeout = 30000 } = {}) {
+  const end = Date.now() + timeout;
+  while (!await page.evaluate(fn, arg)) {
+    if (Date.now() > end) throw new Error(`Timed out waiting for ${fn}`);
+    await page.waitForTimeout(100);
+  }
+}
 const root = fileURLToPath(new URL('..', import.meta.url));
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' };
 const server = createServer(async (req, res) => {
@@ -210,7 +219,7 @@ step('describe a sound builds a rack and leaves out what was refused');
 await panel('mixer');
 const before = (await project()).tracks.map((t) => t.vol);
 await page.click('#automix');
-await page.waitForFunction(async (b) => (await import('/js/app.js')).app.project.tracks.some((t, i) => t.vol !== b[i]), before, { timeout: 60000 });
+await until(page, async (b) => (await import('/js/app.js')).app.project.tracks.some((t, i) => t.vol !== b[i]), before, { timeout: 60000 });
 await shot('automix');
 step('AutoMix sets the faders');
 
@@ -243,7 +252,7 @@ await evaluate(async () => {
 });
 await panel('tune');
 const sungClip = async () => (await project()).tracks.flatMap((t) => t.clips).find((c) => c.id === 'sungclip');
-const changed = (from) => page.waitForFunction(async (id) => (await import('/js/app.js')).app.project.tracks.some((t) => t.clips.some((c) => c.id === 'sungclip' && c.audioId !== id)), from, { timeout: 60000 });
+const changed = (from) => until(page, async (id) => (await import('/js/app.js')).app.project.tracks.some((t) => t.clips.some((c) => c.id === 'sungclip' && c.audioId !== id)), from, { timeout: 60000 });
 await page.click('[data-pick="duet"]');
 await page.click('#tune-apply');
 await changed('sung');
@@ -256,10 +265,10 @@ assert.equal((await sungClip()).audioId, 'sung');
 await shot('voice-tools');
 let count = (await project()).tracks.length;
 await page.click('#harmony-apply');
-await page.waitForFunction(async (n) => (await import('/js/app.js')).app.project.tracks.length === n + 2, count, { timeout: 60000 });
+await until(page, async (n) => (await import('/js/app.js')).app.project.tracks.length === n + 2, count, { timeout: 60000 });
 await evaluate(async () => { const { app, select } = await import('/js/app.js'); select(app.project.tracks.find((t) => t.clips.some((c) => c.id === 'sungclip')).id, 'sungclip'); });
 await page.click('#midi-apply');
-await page.waitForFunction(async () => (await import('/js/app.js')).app.project.tracks.some((t) => t.name === 'Notes from audio'), null, { timeout: 60000 });
+await until(page, async () => (await import('/js/app.js')).app.project.tracks.some((t) => t.name === 'Notes from audio'), null, { timeout: 60000 });
 const made = (await project()).tracks.find((t) => t.name === 'Notes from audio').clips[0].notes.map((n) => n.p);
 assert.deepEqual(made, [57, 60, 64]);
 step('AutoPitch, voice changer, harmony tracks and audio to MIDI from the Tune panel');
@@ -288,6 +297,7 @@ await evaluate(async () => {
   select('takes');
 });
 await page.click('#record');
+await until(page, async () => (await import('/js/app.js')).app.recording);
 await page.waitForTimeout(5200);
 await page.click('#record');
 await page.waitForSelector('.takes', { timeout: 30000 });
@@ -312,7 +322,7 @@ await page.click('.idea .round >> nth=0');
 await page.waitForSelector('.idea .round:has(svg)', { timeout: 30000 });
 await shot('songstarter');
 await page.click('.idea .pill >> nth=0');
-await page.waitForFunction(async () => (await import('/js/app.js')).app.project.tracks.length === 4 && (await import('/js/app.js')).app.project.tracks[0].sound === 'kendang', null, { timeout: 30000 });
+await until(page, async () => (await import('/js/app.js')).app.project.tracks.length === 4 && (await import('/js/app.js')).app.project.tracks[0].sound === 'kendang', null, { timeout: 30000 });
 step('SongStarter opens a Dangdut idea as a new song');
 
 await openTool('beats');
@@ -337,7 +347,7 @@ const zip = await download('#split-download');
 assert.equal(zip.readUInt32LE(0), 0x04034b50);
 assert.equal(zip.readUInt16LE(zip.length - 22 + 10), 4);
 await page.click('#split-open');
-await page.waitForFunction(async () => (await import('/js/app.js')).app.project.tracks.length === 8, null, { timeout: 60000 });
+await until(page, async () => (await import('/js/app.js')).app.project.tracks.length === 8, null, { timeout: 60000 });
 step(`splitter: four stems, speed change, download (${(zip.length / 1e6).toFixed(1)} MB) and open in studio`);
 
 await openTool('publish');
@@ -374,7 +384,7 @@ reference.writeUInt16LE(1, 20); reference.writeUInt16LE(1, 22); reference.writeU
 reference.writeUInt16LE(2, 32); reference.writeUInt16LE(16, 34); reference.write('data', 36); reference.writeUInt32LE(88200, 40);
 for (let i = 0; i < 44100; i++) reference.writeInt16LE(Math.round(20000 * Math.sin((2 * Math.PI * 100 * i) / 44100)), 44 + i * 2);
 await page.setInputFiles('#reference-file', { name: 'reference.wav', mimeType: 'audio/wav', buffer: reference });
-await page.waitForFunction(async () => (await import('/js/app.js')).app.project.master.preset === 'universal', null, { timeout: 30000 });
+await until(page, async () => (await import('/js/app.js')).app.project.master.preset === 'universal', null, { timeout: 30000 });
 const matched = (await project()).master;
 assert.ok(matched.eq.low > matched.eq.high, `bass-heavy reference lifts the lows: ${JSON.stringify(matched.eq)}`);
 await shot('mastering');
@@ -396,6 +406,7 @@ await page.click('#settings-button, #sig');
 await page.selectOption('#set-buffer', 'large');
 await closeDialog();
 await page.click('#play');
+await until(page, async () => (await import('/js/app.js')).engine.playing);
 await page.waitForTimeout(600);
 assert.ok((await evaluate(async () => (await import('/js/app.js')).engine.now())) > 0.2);
 await page.click('#play');
@@ -441,7 +452,7 @@ await page.evaluate(async () => {
   edit(() => { app.trackId = t.id; app.clipId = null; app.panel = 'source'; });
 });
 await page.selectOption('#sound-pick', 'gm-violin');
-await page.waitForFunction(async () => !!(await import('/js/sampled.js')).bankOf('violin'));
+await until(page, async () => !!(await import('/js/sampled.js')).bankOf('violin'));
 step('a recorded instrument can be chosen for a track');
 
 await page.click('[data-act="settings"]');
@@ -455,6 +466,32 @@ await page.waitForSelector('#mic-details dt', { timeout: 15000 });
 assert.match(await page.textContent('#mic-status'), /microphone works|quiet|loud|silence/);
 await closeDialog();
 step('version, credits and the microphone test');
+
+// Smooth playback plays one rendered recording, and takes up an edit without stopping.
+const playback = () => evaluate(async () => {
+  const { engine } = await import('/js/app.js');
+  return { playing: engine.playing, fromMix: engine.fromMix, ready: engine.mixReady(), sounds: engine.voices.size };
+});
+await page.setViewportSize({ width: 1360, height: 850 });
+await page.click('#stop');
+await page.click('#play');
+await until(page, async () => (await import('/js/app.js')).engine.playing);
+assert.deepEqual(await playback(), { playing: true, fromMix: true, ready: true, sounds: 1 });
+await evaluate(async () => { const { edit, app } = await import('/js/app.js'); edit(() => { app.project.tracks[0].vol = 0.33; }); });
+assert.equal((await playback()).playing, true);
+await until(page, async () => (await import('/js/app.js')).engine.mixReady());
+await page.waitForTimeout(200);
+assert.deepEqual(await playback(), { playing: true, fromMix: true, ready: true, sounds: 1 });
+await page.click('#play');
+await page.click('#sig');
+await page.selectOption('#set-playback', 'live');
+await closeDialog();
+await page.click('#play');
+await until(page, async () => (await import('/js/app.js')).engine.playing);
+await page.waitForTimeout(400);
+assert.equal((await playback()).fromMix, false);
+await page.click('#play');
+step('smooth playback by default, live on request');
 
 assert.deepEqual(errors, []);
 step('no page errors');
