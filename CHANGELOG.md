@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3
+
+- No end to the song: the timeline grows as you scroll or play, and playback carries on until you stop it
+- Better sound: recorded drum kits, instruments re-recorded in stereo at higher quality, and recorded instruments as the everyday sounds in the demo, loops and new tracks
+
 ## 1.2
 
 - Pitch editor: see each sung note, drag it to another pitch, move it by cents, snap to the key or even out its wobble

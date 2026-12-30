@@ -1,5 +1,5 @@
 // App shell: header, transport, recording, import and shortcuts.
-import { BAR, newNoteClip, newTrack, uid, clamp, songEnd, keyName } from './model.js';
+import { BAR, newNoteClip, newTrack, uid, clamp, keyName } from './model.js';
 import { app, engine, buffers, hooks, edit, begin, end, track, onChange, refresh, undo, redo, flushSave, storeAudio, openProject, demoProject, setTempo } from './app.js';
 import * as storage from './storage.js';
 import { $, h, toast, menu } from './dom.js';
@@ -95,13 +95,6 @@ function frame() {
   showTime();
   if (engine.playing) {
     timeline.movePlayhead(beat, true);
-    // Without a loop, stop a bar after the last clip.
-    if (!take && !app.project.loop.on && beat > songEnd(app.project) + BAR) {
-      engine.halt();
-      engine.position = 0;
-      timeline.movePlayhead(0, true);
-      updateTransport();
-    }
   }
   if (engine.graph) {
     engine.graph.meter.getFloatTimeDomainData(meterData);
@@ -263,7 +256,7 @@ async function importMidi(file) {
   if (empty) setTempo(bpm);
   const start = Math.floor(engine.now() / BAR) * BAR;
   edit(() => {
-    for (const [list, type, extra] of [[notes, 'synth', { sound: 'epiano', name }], [drums, 'drum', { name: `${name} drums` }]]) {
+    for (const [list, type, extra] of [[notes, 'synth', { sound: 'gm-electric_piano_1', name }], [drums, 'drum', { name: `${name} drums` }]]) {
       if (!list.length) continue;
       const t = newTrack(type, app.project, extra);
       const bars = Math.max(1, Math.ceil(Math.max(...list.map((n) => n.s + n.d)) / BAR - 0.02));

@@ -1,5 +1,5 @@
 // Instruments are either synthesized here or played from recordings (see sampled.js).
-import { RECORDED, LOOP, bankOf, loadRecorded } from './sampled.js';
+import { RECORDED, LOOP, bankOf, loadRecorded, KIT_RECORDINGS, kitOf, loadKit } from './sampled.js';
 
 // Turn a sound down quickly from wherever it is now, so that stopping it does not click.
 export function fadeOut(param, t, tau = 0.006) {
@@ -268,7 +268,49 @@ function noiseBuffer(ctx) {
   return b;
 }
 
+// How loud the loudest point of each drum lane is at full velocity.
+const LANE_PEAKS = [0.95, 0.8, 0.6, 0.38, 0.4, 0.7, 0.65, 0.3, 0.55];
+
+function recordedDrum(ctx, out, recording, lane, time, vel) {
+  const [bank, rate] = recording.lanes?.[lane] || [recording.bank, recording.rate || 1];
+  const hit = kitOf(bank)?.[lane];
+  if (!hit) return null;
+  const src = ctx.createBufferSource();
+  src.buffer = hit.buffer;
+  src.playbackRate.value = rate;
+  const g = ctx.createGain();
+  g.gain.value = (LANE_PEAKS[lane] / hit.peak) * vel;
+  let last = g;
+  if (recording.lowpass) {
+    last = ctx.createBiquadFilter();
+    last.type = 'lowpass';
+    last.frequency.value = recording.lowpass;
+    g.connect(last);
+  }
+  src.connect(g);
+  last.connect(out);
+  src.start(time);
+  src.onended = () => last.disconnect();
+  const api = {
+    end: time + hit.buffer.duration / rate,
+    release() {},
+    kill(t) {
+      if (t >= time) fadeOut(g.gain, t, 0.008);
+      api.end = t < time ? time : t + 0.06;
+      src.stop(api.end);
+    }
+  };
+  return api;
+}
+
 export function drum(ctx, out, kitId, lane, time, vel = 0.9) {
+  const recording = KIT_RECORDINGS[kitId];
+  if (recording) {
+    const played = recordedDrum(ctx, out, recording, lane, time, vel);
+    if (played) return played;
+    // Not loaded yet: the synth stands in this once.
+    loadKit(kitId).catch(() => {});
+  }
   const k = KITS[kitId] || KITS.studio;
   const nodes = [];
   const levels = [];

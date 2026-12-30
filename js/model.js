@@ -14,7 +14,7 @@ export const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 export function newTrack(type, project, extra = {}) {
   const n = project.tracks.length;
   const names = { drum: 'Drums', synth: 'Keys', audio: 'Audio', sampler: 'Sampler' };
-  const sound = { drum: 'studio', synth: 'epiano', audio: null, sampler: null };
+  const sound = { drum: 'studio', synth: 'gm-electric_piano_1', audio: null, sampler: null };
   return {
     id: uid(), type, name: names[type], color: TRACK_COLORS[n % TRACK_COLORS.length],
     sound: sound[type], vol: 0.8, pan: 0, mute: false, solo: false, rack: [], preset: null,

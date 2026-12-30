@@ -1,6 +1,6 @@
 # Tapeloft
 
-Version 1.2. See [CHANGELOG.md](CHANGELOG.md).
+Version 1.3. See [CHANGELOG.md](CHANGELOG.md).
 
 A multitrack music studio that runs in the browser: an original alternative to online studios such as BandLab. It is a static site with no build step and no server code.
 
@@ -57,9 +57,11 @@ Three tools can use trained models. They run in the browser on your own device; 
 - Audio to MIDI's chord mode uses Basic Pitch, a small model that ships with the app, so there is nothing to download. It can add or miss notes, more so with drums or several instruments at once.
 - The voice tools, AutoMix and mastering are signal processing, not AI.
 
-### Recorded instruments
+### Recorded instruments and drums
 
-20 common ones ship with the app (`samples/`, about 8 MB). The other 108 download from GitHub the first time they are used, and a synth stands in until they arrive. Drum kits are still synthesized.
+20 common instruments and all the drum machine kits ship with the app (`samples/`, about 11 MB), rendered from the FluidR3 soundfont by `tools/build-samples.py`. The other 108 instruments download from GitHub, at lower quality, the first time they are used, and a synth stands in until they arrive. The kendang kit is synthesized.
+
+This is a free general-purpose soundfont. It does not match the large commercial libraries of studios such as BandLab.
 
 ### Playback
 
@@ -119,7 +121,7 @@ Delivery to streaming services and royalty payments, paid plans, paid promotion,
 
 ## Credits
 
-- Recorded instruments: FluidR3 GM soundfont by Frank Wen, rendered by [midi-js-soundfonts](https://github.com/gleitz/midi-js-soundfonts), [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). See `samples/LICENSE.txt`.
+- Recorded instruments and drum kits: FluidR3 GM soundfont by Frank Wen. The files in `samples/` are under its MIT licence (see `samples/LICENSE.txt`); the instruments downloaded on demand come from [midi-js-soundfonts](https://github.com/gleitz/midi-js-soundfonts), [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/).
 - AI splitter: [Demucs](https://github.com/facebookresearch/demucs) (MIT), with code from [demucs-web](https://github.com/timcsy/demucs-web) (MIT) in `js/ai/demucs/`, run by [ONNX Runtime](https://onnxruntime.ai) (MIT).
 - Chords from audio: [Basic Pitch](https://github.com/spotify/basic-pitch-ts) and [TensorFlow.js](https://github.com/tensorflow/tfjs) (both Apache 2.0), in `js/ai/basic-pitch/`, rebuilt with `tools/build-basic-pitch.sh`.
 - AI SongStarter: [Magenta](https://github.com/magenta/magenta-js) (Apache 2.0).

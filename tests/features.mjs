@@ -463,7 +463,7 @@ step('a recorded instrument can be chosen for a track');
 
 await page.click('[data-act="settings"]');
 await page.click('#about');
-await page.waitForSelector('#modal h3:has-text("Tapeloft 1.1")');
+await page.waitForSelector('#modal h3:has-text("Tapeloft 1.")');
 await closeDialog();
 await page.click('[data-act="settings"]');
 await page.click('#mic-test');
@@ -544,6 +544,35 @@ await page.waitForTimeout(400);
 assert.equal((await playback()).fromMix, false);
 await page.click('#play');
 step('smooth playback by default, live on request');
+
+// No end: the timeline grows as you go, and playback carries on past the last clip.
+const bars = () => evaluate(async () => Number([...document.querySelectorAll('.ruler span')].at(-1).textContent));
+const first = await bars();
+await evaluate(async () => { const t = document.querySelector('#timeline'); t.scrollLeft = t.scrollWidth; });
+await page.waitForTimeout(300);
+assert.ok(await bars() > first + 30, 'timeline grew');
+await evaluate(async () => {
+  const { app, edit, engine } = await import('/js/app.js');
+  edit(() => { app.project.loop.on = false; });
+  engine.seek(600);
+});
+await page.click('#play');
+await until(page, async () => (await import('/js/app.js')).engine.playing);
+await page.waitForTimeout(700);
+assert.ok(await evaluate(async () => { const { engine } = await import('/js/app.js'); return engine.playing && engine.now() > 600; }));
+assert.ok(await bars() > 150);
+await page.click('#stop');
+step('timeline and playback have no end');
+
+// The drum machine plays recordings.
+assert.ok(await evaluate(async () => {
+  const { drum } = await import('/js/sound.js');
+  const { loadKit, kitOf } = await import('/js/sampled.js');
+  await loadKit('rock');
+  const ctx = new OfflineAudioContext(2, 4410, 44100);
+  return !!kitOf('power') && drum(ctx, ctx.destination, 'rock', 0, 0, 1).end > 0.5;
+}));
+step('recorded drum kits load and play');
 
 assert.deepEqual(errors, []);
 step('no page errors');

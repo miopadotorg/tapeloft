@@ -1,5 +1,6 @@
 // The sampler's built-in pad sounds, synthesized once so no sample files are shipped.
 import { drum, voice } from './sound.js';
+import { loadKit } from './sampled.js';
 
 const hit = (lane, kit = 'studio') => [0.7, (ctx) => drum(ctx, ctx.destination, kit, lane, 0, 1)];
 const tones = (preset, notes, length) => [length + 0.4, (ctx) => notes.forEach((p) => voice(ctx, ctx.destination, preset, p, 0, 0.8).release(length))];
@@ -23,10 +24,11 @@ const KIT = [
 
 let ready;
 export function ensureKit(buffers) {
-  ready ??= Promise.all(KIT.map(async ([seconds, play], i) => {
+  // The drum pads use the recorded studio kit, so that has to be in first.
+  ready ??= loadKit('studio').catch(() => {}).then(() => Promise.all(KIT.map(async ([seconds, play], i) => {
     const ctx = new OfflineAudioContext(1, Math.ceil(seconds * 44100), 44100);
     play(ctx);
     buffers.set(`kit-${i}`, await ctx.startRendering());
-  }));
+  })));
   return ready;
 }

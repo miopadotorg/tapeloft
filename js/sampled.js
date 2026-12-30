@@ -1,5 +1,6 @@
-// Recorded instruments: the 128 General MIDI sounds of the FluidR3 soundfont (CC BY 3.0).
-// The ones in BUNDLED ship with the app; the rest are downloaded the first time they are used.
+// Recorded instruments and drum kits from the FluidR3 soundfont by Frank Wen (MIT).
+// The ones in BUNDLED and every drum kit ship with the app; the other instruments of General MIDI
+// are downloaded, at lower quality, the first time they are used.
 import { isHosted } from './files.js';
 
 const REMOTE = 'https://raw.githubusercontent.com/gleitz/midi-js-soundfonts/044fab8e1456bfafc5776e86dfd6bb8697149aef/FluidR3_GM/';
@@ -117,8 +118,42 @@ export function loadRecorded(id) {
   return loading.get(file);
 }
 
-// Load every recorded instrument a song uses. Resolves with the names that could not be loaded.
+// Which recording each drum machine kit plays. `lanes` takes single drums from another one.
+export const KIT_RECORDINGS = {
+  studio: { bank: 'standard' }, boom: { bank: 'tr808', rate: 0.9 }, lofi: { bank: 'jazz', rate: 0.96, lowpass: 7500 },
+  eight: { bank: 'tr808' }, trap: { bank: 'electronic', lanes: { 0: ['tr808', 0.85] } }, house: { bank: 'electronic' },
+  rock: { bank: 'power' }, tight: { bank: 'room', rate: 1.06 }, soft: { bank: 'brush' }, deep: { bank: 'tr808', rate: 0.8 }
+};
+const kits = new Map(); // name -> [{ buffer, peak }] by lane
+export const kitOf = (name) => kits.get(name);
+
+export function loadKit(id) {
+  const recording = KIT_RECORDINGS[id];
+  if (!recording) return Promise.resolve();
+  const names = [recording.bank, ...Object.values(recording.lanes || {}).map(([bank]) => bank)];
+  return Promise.all(names.map((name) => {
+    const key = `kit:${name}`;
+    if (kits.has(name)) return null;
+    if (!loading.has(key)) {
+      loading.set(key, (async () => {
+        const decoder = new OfflineAudioContext(2, 1, 44100);
+        const lanes = [];
+        for (const [lane, data] of Object.entries((await import(`../samples/kits/${name}.js`)).default)) {
+          const buffer = await decoder.decodeAudioData(Uint8Array.from(atob(data), (c) => c.charCodeAt(0)).buffer);
+          let peak = 0;
+          for (let ch = 0; ch < buffer.numberOfChannels; ch++) for (const v of buffer.getChannelData(ch)) peak = Math.max(peak, Math.abs(v));
+          lanes[lane] = { buffer, peak: peak || 1 };
+        }
+        kits.set(name, lanes);
+      })().catch((err) => { loading.delete(key); throw err; }));
+    }
+    return loading.get(key);
+  }));
+}
+
+// Load every recorded instrument and drum kit a song uses. Resolves with the names that could not be loaded.
 export async function loadSounds(project) {
+  await Promise.allSettled(project.tracks.filter((t) => t.type === 'drum').map((t) => loadKit(t.sound)));
   const ids = [...new Set(project.tracks.filter((t) => t.type === 'synth' && t.sound.startsWith('gm-')).map((t) => t.sound))];
   const results = await Promise.allSettled(ids.map(loadRecorded));
   return ids.filter((_, i) => results[i].status === 'rejected').map((id) => RECORDED.find((s) => s.id === id)?.name || id);

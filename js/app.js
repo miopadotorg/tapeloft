@@ -185,9 +185,9 @@ export function demoProject() {
     p.tracks.push(t);
   };
   add('drum', 'Drums', 'lofi', 'head-nod', 0, 8, { vol: 0.8 });
-  add('synth', 'Bass', 'bass', 'root-walk', 0, 8, { vol: 0.7 }, 'Bass boost');
-  add('synth', 'Keys', 'epiano', 'dusk-chords', 0, 8, { vol: 0.75, pan: -0.15 }, 'Dreamy');
-  add('synth', 'Guitar', 'guitar', 'porch', 4, 4, { vol: 0.65, pan: 0.2 }, 'Jazz guitar');
+  add('synth', 'Bass', 'gm-electric_bass_finger', 'root-walk', 0, 8, { vol: 0.7 }, 'Bass boost');
+  add('synth', 'Keys', 'gm-electric_piano_1', 'dusk-chords', 0, 8, { vol: 0.75, pan: -0.15 }, 'Dreamy');
+  add('synth', 'Guitar', 'gm-acoustic_guitar_nylon', 'porch', 4, 4, { vol: 0.65, pan: 0.2 }, 'Jazz guitar');
   p.tracks[3].auto.volume = [{ b: 16, v: 0.25 }, { b: 20, v: 1 }];
   p.tracks.push(newTrack('audio', p, { name: 'Vocals', rack: presetRack('Clean vocal'), preset: 'Clean vocal' }));
   return p;

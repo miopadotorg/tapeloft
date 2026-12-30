@@ -14,7 +14,15 @@ let lastTap = { time: 0, x: 0, y: 0 };
 let clipboard = null;
 
 const RULER = 36;
-const totalBeats = () => Math.max(64, Math.ceil((songEnd(app.project) + 16) / BAR) * BAR, app.project.loop.end + 8);
+// The timeline has no end: it starts past the last clip and grows as you scroll or play towards its edge.
+const MORE = 32 * BAR;
+let reach = 0;
+let reachSong = null;
+let drawn = 0; // beats the timeline is drawn for
+const totalBeats = () => {
+  if (reachSong !== app.project.id) { reachSong = app.project.id; reach = 0; }
+  return Math.max(64, Math.ceil((songEnd(app.project) + 64) / BAR) * BAR, app.project.loop.end + 8, reach);
+};
 const cssPx = (name) => parseFloat(getComputedStyle($('#timeline')).getPropertyValue(name)) || 0;
 export const headWidth = () => cssPx('--head');
 
@@ -347,11 +355,37 @@ function trackHead(t) {
     peerDots(t.id));
 }
 
+const barMark = (bar) => h('span', { style: `left:${bar * BAR * app.zoom}px` }, String(bar + 1));
+
+// Make the drawn timeline longer without rebuilding it, so a drag in progress is not disturbed.
+function extend(upTo) {
+  const root = $('#timeline');
+  const el = root.querySelector('.ruler');
+  if (!el) return;
+  reach = Math.ceil(upTo / MORE) * MORE + MORE;
+  const beats = totalBeats();
+  if (beats <= drawn) return;
+  const every = app.zoom < 9 ? 4 : app.zoom < 18 ? 2 : 1;
+  const knob = el.querySelector('#playknob');
+  for (let bar = Math.ceil(drawn / BAR / every) * every; bar * BAR < beats; bar += every) el.insertBefore(barMark(bar), knob);
+  drawn = beats;
+  const width = beats * app.zoom;
+  root.style.setProperty('--width', `${width}px`);
+  for (const layer of root.querySelectorAll('svg.auto')) {
+    layer.setAttribute('width', width);
+    // The line holds its last value to the new edge.
+    const line = layer.querySelector('polyline');
+    const points = line.getAttribute('points').split(' ');
+    points[points.length - 1] = `${width},${points.at(-1).split(',')[1]}`;
+    line.setAttribute('points', points.join(' '));
+  }
+}
+
 function ruler(beats) {
   const { loop } = app.project;
   const every = app.zoom < 9 ? 4 : app.zoom < 18 ? 2 : 1;
   const marks = [];
-  for (let bar = 0; bar * BAR < beats; bar += every) marks.push(h('span', { style: `left:${bar * BAR * app.zoom}px` }, String(bar + 1)));
+  for (let bar = 0; bar * BAR < beats; bar += every) marks.push(barMark(bar));
   const el = h('div', { class: 'ruler', title: 'Click to move the playhead. Drag to set the loop.' },
     h('div', { class: `loop-range${loop.on ? ' on' : ''}`, style: `left:${loop.start * app.zoom}px;width:${(loop.end - loop.start) * app.zoom}px` }),
     ...marks,
@@ -394,7 +428,16 @@ function acceptLoops(el, trackId) {
 export function render() {
   const root = $('#timeline');
   const beats = totalBeats();
+  drawn = beats;
   const width = beats * app.zoom;
+  if (!root.dataset.endless) {
+    root.dataset.endless = '1';
+    root.addEventListener('scroll', () => {
+      // Within one screen of the edge: add more.
+      const seen = (root.scrollLeft + root.clientWidth * 2) / app.zoom;
+      if (seen > drawn) extend(seen);
+    }, { passive: true });
+  }
   const rowH = cssPx('--row');
   root.style.setProperty('--width', `${width}px`);
   root.style.setProperty('--beat', `${app.zoom}px`);
@@ -438,6 +481,7 @@ export function movePlayhead(beat, follow = false) {
   const root = $('#timeline');
   const x = beat * app.zoom;
   const view = root.clientWidth - headWidth();
+  if (beat + view / app.zoom > drawn) extend(beat + view / app.zoom);
   if (follow) {
     // Phones keep the playhead near the middle; larger screens page along.
     if (isPhone.matches && engine.playing) root.scrollLeft = Math.max(0, x - view / 2);

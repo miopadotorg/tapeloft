@@ -20,22 +20,22 @@ export const LOOPS = [
   drums('half', 'Slow half-time', 'boom', { 0: 'X......x.x......X.....x...x.....', 1: '........X...............X.......', 3: 'x.x.x.x.x.x.xxxxx.x.x.x.x.x.x.x.' }),
   drums('break', 'Loose break', 'studio', { 0: 'X.x.......xx....', 1: '....X..o.o..X..o', 3: 'x.x.x.x.x.x.x.x.' }),
   drums('hands', 'Claps and shaker', 'studio', { 2: '....X.......X..x', 7: 'xoxoxoxoxoxoxoxo' }),
-  tune('root-walk', 'Root walk bass', 'bass', 4, [
+  tune('root-walk', 'Root walk bass', 'gm-electric_bass_finger', 4, [
     [0, 33, 1.4], [1.5, 33, 0.4], [2.5, 45, 0.4], [3, 40, 0.8],
     [4, 29, 1.4], [5.5, 29, 0.4], [6.5, 41, 0.4], [7, 36, 0.8],
     [8, 36, 1.4], [9.5, 36, 0.4], [10.5, 48, 0.4], [11, 43, 0.8],
     [12, 31, 1.4], [13.5, 31, 0.4], [14.5, 43, 0.4], [15, 38, 0.8]
   ]),
   tune('deep-sub', 'Deep sub', 'sub', 2, [[0, 33, 2.5], [2.75, 33, 0.5], [3.5, 36, 0.5], [4, 29, 3], [7, 31, 1]]),
-  tune('dusk-chords', 'Dusk chords (Am F C G)', 'epiano', 4, [
+  tune('dusk-chords', 'Dusk chords (Am F C G)', 'gm-electric_piano_1', 4, [
     [0, [57, 60, 64, 67], 2.4, 0.7], [2.5, [57, 60, 64], 1.2, 0.55],
     [4, [53, 57, 60, 64], 2.4, 0.7], [6.5, [53, 57, 60], 1.2, 0.55],
     [8, [55, 60, 64, 67], 2.4, 0.7], [10.5, [55, 60, 64], 1.2, 0.55],
     [12, [55, 59, 62, 65], 2.4, 0.7], [14.5, [55, 59, 62], 1.2, 0.55]
   ]),
-  tune('slow-bed', 'Slow string bed', 'strings', 4, [[0, [57, 64, 72], 4], [4, [53, 65, 69], 4], [8, [55, 64, 72], 4], [12, [55, 62, 71], 4]]),
+  tune('slow-bed', 'Slow string bed', 'gm-string_ensemble_1', 4, [[0, [57, 64, 72], 4], [4, [53, 65, 69], 4], [8, [55, 64, 72], 4], [12, [55, 62, 71], 4]]),
   tune('glass-arp', 'Glass arpeggio', 'pluck', 2, [69, 72, 76, 81, 76, 72, 69, 76, 65, 69, 72, 77, 72, 69, 65, 72].map((p, i) => [i / 2, p, 0.4, i % 4 ? 0.6 : 0.85])),
-  tune('window', 'Window melody', 'bell', 4, [[0, 76, 1], [1.5, 74, 0.5], [2, 72, 1.5], [4, 69, 1], [5, 72, 1], [6, 77, 1.5], [8, 79, 1], [9.5, 76, 0.5], [10, 72, 2], [12, 74, 1.5], [13.5, 71, 0.5], [14, 67, 2]]),
+  tune('window', 'Window melody', 'gm-vibraphone', 4, [[0, 76, 1], [1.5, 74, 0.5], [2, 72, 1.5], [4, 69, 1], [5, 72, 1], [6, 77, 1.5], [8, 79, 1], [9.5, 76, 0.5], [10, 72, 2], [12, 74, 1.5], [13.5, 71, 0.5], [14, 67, 2]]),
   tune('hook', 'Bright hook', 'lead', 2, [[0, 81, 0.5], [0.75, 79, 0.5], [1.5, 76, 1], [3, 74, 0.5], [3.5, 76, 0.5], [4, 72, 1.5], [6, 74, 0.5], [6.5, 76, 0.5], [7, 69, 1]]),
 
   drums('house-drive', 'House drive', 'studio', { 0: 'X...X...X...X...', 1: '....x.......x...', 3: '..x...x...x...x.', 7: 'oooooooooooooooo' }),
@@ -44,11 +44,11 @@ export const LOOPS = [
   drums('pop-straight', 'Straight pop', 'studio', { 0: 'X.......X.x.....', 1: '....X.......X...', 3: 'x.x.x.x.x.x.x.x.' }),
   drums('rnb-pocket', 'Pocket groove', 'lofi', { 0: 'X..x....x.......', 2: '....X.......X..o', 3: 'x.o.x.ooxo..x.o.' }),
   tune('808-slide', 'Low 808 line', 'sub', 2, [[0, 33, 1.4], [1.75, 45, 0.25], [2.5, 36, 1.2], [4, 29, 2.4], [6.5, 31, 1.4]]),
-  tune('house-bass', 'Offbeat house bass', 'bass', 2, [0.5, 1.5, 2.5, 3.5, 4.5, 5.5, 6.5, 7.5].map((s, i) => [s, i < 4 ? 33 : 29, 0.4])),
-  tune('porch', 'Porch guitar', 'guitar', 2, [57, 64, 69, 72, 71, 64, 69, 64, 53, 60, 65, 69, 67, 60, 65, 60].map((p, i) => [i / 2, p, 0.9, i % 4 ? 0.6 : 0.85])),
-  tune('highlife', 'Highlife guitar', 'guitar', 2, [[0, 69, 0.4], [0.75, 72, 0.4], [1.5, 76, 0.4], [2, 74, 0.4], [2.75, 72, 0.4], [3.5, 69, 0.4], [4, 67, 0.4], [4.75, 72, 0.4], [5.5, 74, 0.4], [6, 76, 0.4], [6.75, 74, 0.4], [7.5, 72, 0.4]]),
-  tune('strum', 'Open strums', 'guitar', 4, [0, 4, 8, 12].flatMap((s, i) => { const c = [[45, 57, 60, 64], [41, 53, 57, 60], [48, 55, 60, 64], [43, 55, 59, 62]][i]; return [[s, c, 1.4], [s + 1.5, c, 0.9, 0.55], [s + 2.5, c, 1.4, 0.7]]; })),
-  tune('organ-stabs', 'Organ stabs', 'organ', 2, [[0.5, [57, 60, 64], 0.3], [1.5, [57, 60, 64], 0.3], [2.75, [57, 60, 64], 0.5], [4.5, [53, 57, 60], 0.3], [5.5, [53, 57, 60], 0.3], [6.75, [55, 59, 62], 0.5]]),
+  tune('house-bass', 'Offbeat house bass', 'gm-electric_bass_finger', 2, [0.5, 1.5, 2.5, 3.5, 4.5, 5.5, 6.5, 7.5].map((s, i) => [s, i < 4 ? 33 : 29, 0.4])),
+  tune('porch', 'Porch guitar', 'gm-acoustic_guitar_nylon', 2, [57, 64, 69, 72, 71, 64, 69, 64, 53, 60, 65, 69, 67, 60, 65, 60].map((p, i) => [i / 2, p, 0.9, i % 4 ? 0.6 : 0.85])),
+  tune('highlife', 'Highlife guitar', 'gm-acoustic_guitar_nylon', 2, [[0, 69, 0.4], [0.75, 72, 0.4], [1.5, 76, 0.4], [2, 74, 0.4], [2.75, 72, 0.4], [3.5, 69, 0.4], [4, 67, 0.4], [4.75, 72, 0.4], [5.5, 74, 0.4], [6, 76, 0.4], [6.75, 74, 0.4], [7.5, 72, 0.4]]),
+  tune('strum', 'Open strums', 'gm-acoustic_guitar_nylon', 4, [0, 4, 8, 12].flatMap((s, i) => { const c = [[45, 57, 60, 64], [41, 53, 57, 60], [48, 55, 60, 64], [43, 55, 59, 62]][i]; return [[s, c, 1.4], [s + 1.5, c, 0.9, 0.55], [s + 2.5, c, 1.4, 0.7]]; })),
+  tune('organ-stabs', 'Organ stabs', 'gm-drawbar_organ', 2, [[0.5, [57, 60, 64], 0.3], [1.5, [57, 60, 64], 0.3], [2.75, [57, 60, 64], 0.5], [4.5, [53, 57, 60], 0.3], [5.5, [53, 57, 60], 0.3], [6.75, [55, 59, 62], 0.5]]),
   tune('night-pad', 'Night drive pad', 'pad', 4, [[0, [57, 60, 64, 71], 8], [8, [53, 57, 60, 64], 4], [12, [55, 59, 62, 66], 4]]),
   tune('neon', 'Neon arpeggio', 'lead', 1, [57, 64, 69, 72, 57, 64, 69, 76, 57, 64, 69, 72, 57, 64, 71, 76].map((p, i) => [i / 4, p, 0.2, i % 4 ? 0.5 : 0.8]))
 ];
@@ -74,6 +74,6 @@ export const SHOTS = [
   shot('s-snare', 'Studio snare', 'Drums', 'drum', 'studio', 1), shot('s-clap', 'Wide clap', 'Percussion', 'drum', 'studio', 2),
   shot('s-hat', 'Closed hat', 'Percussion', 'drum', 'studio', 3), shot('s-open', 'Open hat', 'Percussion', 'drum', 'studio', 4),
   shot('s-crash', 'Crash', 'Percussion', 'drum', 'studio', 8), shot('s-sub', 'Sub hit', 'Bass', 'synth', 'sub', 33, 2),
-  shot('s-ep', 'Electric piano chord', 'Keys', 'synth', 'epiano', [57, 60, 64, 67], 2), shot('s-pluck', 'Guitar chord', 'Guitar', 'synth', 'guitar', [45, 57, 60, 64], 2),
-  shot('s-bell', 'Bell tone', 'Keys', 'synth', 'bell', 81, 1), shot('s-str', 'String swell', 'Strings', 'synth', 'strings', [57, 64, 72], 3)
+  shot('s-ep', 'Electric piano chord', 'Keys', 'synth', 'gm-electric_piano_1', [57, 60, 64, 67], 2), shot('s-pluck', 'Guitar chord', 'Guitar', 'synth', 'gm-acoustic_guitar_nylon', [45, 57, 60, 64], 2),
+  shot('s-bell', 'Bell tone', 'Keys', 'synth', 'gm-vibraphone', 81, 1), shot('s-str', 'String swell', 'Strings', 'synth', 'gm-string_ensemble_1', [57, 64, 72], 3)
 ];
