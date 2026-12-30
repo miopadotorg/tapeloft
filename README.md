@@ -104,3 +104,7 @@ node tests/features.mjs
 ```
 
 `tests/collab.mjs` and `tests/community.mjs` run two browsers against a local Supabase (`supabase start`, with anonymous sign-ins on and the migrations applied). They need `SUPABASE_URL`, `SUPABASE_KEY` and `SUPABASE_LIB`, the path to `supabase.js` from the `@supabase/supabase-js` package.
+
+## License
+
+Tapeloft is free software under the [GNU Affero General Public License, version 3](LICENSE) (AGPL-3.0-only). If you change it and let people use your version over a network, you must offer them its source code.
