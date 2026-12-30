@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.4
+
+- Share over your own Wi-Fi: run `node wifi/server.mjs` on a computer and everyone on the network can collaborate and use the community, with no accounts, no Supabase and no internet service
+- The app no longer waits for the MP3 library before it starts, so it opens promptly on a Wi-Fi without internet
+
 ## 1.3
 
 - No end to the song: the timeline grows as you scroll or play, and playback carries on until you stop it

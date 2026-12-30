@@ -1,7 +1,7 @@
-// Community, on your own Supabase project: feed, publishing, profiles, messages, an opportunities
-// board and private cloud songs.
+// Community, on a Tapeloft computer on your Wi-Fi or on your own Supabase project: feed, publishing,
+// profiles, messages, an opportunities board and private cloud songs.
 import { app, buffers, hooks, openProject, flushSave, storeAudio } from './app.js';
-import { signIn, configured, available, displayName } from './collab.js';
+import { signIn, configured, available, displayName, onWifi } from './collab.js';
 import { renderMix } from './engine.js';
 import { encodeWav, encodeMp3 } from './files.js';
 import { details, coverCanvas, canvasBlob } from './publish.js';
@@ -61,8 +61,8 @@ export async function communityScreen(start = 'feed') {
 
   if (!available()) {
     body.replaceChildren(empty(configured()
-      ? 'Community features cannot run inside this hosted preview, because it blocks connections to Supabase. Open Tapeloft from your own web server.'
-      : 'Community features need your own Supabase project. Add its address and key to js/config.js and run the SQL in supabase/migrations. The README explains the steps.'));
+      ? 'The community cannot run inside this hosted preview. Open Tapeloft from your own computer.'
+      : 'To use the community on your Wi-Fi, start Tapeloft on a computer with: node wifi/server.mjs. To use it over the internet instead, add a Supabase project to js/config.js.'));
     return;
   }
   body.replaceChildren(empty('Connecting…'));
@@ -358,8 +358,8 @@ export async function communityScreen(start = 'feed') {
     return [
       name, bio, save,
       h('p', { class: 'meta' }, `${followers} follower${followers === 1 ? '' : 's'} · following ${following}`),
-      h('h3', {}, 'Cloud songs'),
-      empty('Private copies you can open on another device signed in to the same account.'),
+      h('h3', {}, onWifi() ? 'Songs kept on the Wi-Fi computer' : 'Cloud songs'),
+      empty(onWifi() ? 'Private copies, in case this browser loses its songs.' : 'Private copies you can open on another device signed in to the same account.'),
       action('Upload the open song', async () => { await uploadSong(); await show('profile'); toast('Saved to the cloud.'); }, { id: 'cloud-upload' }),
       ...songs.map((s) => h('div', { class: 'row wrap', 'data-cloud': s.name }, h('span', { class: 'grow' }, `${s.name} · ${when(s.updated_at)}`),
         action('Open', () => downloadSong(s.id), { class: 'pill small' }),
@@ -368,9 +368,9 @@ export async function communityScreen(start = 'feed') {
           must(await db.from('cloud_songs').delete().eq('id', s.id));
           await show('profile');
         }, { class: 'pill small' }))),
-      h('h3', {}, 'Account'),
-      empty(me.email ? `Signed in as ${me.email}.` : 'This is a guest account that lives only in this browser. Add an email to keep it, or sign in to one you already have.'),
-      !me.email && h('div', { class: 'row wrap' }, email,
+      !onWifi() && h('h3', {}, 'Account'),
+      !onWifi() && empty(me.email ? `Signed in as ${me.email}.` : 'This is a guest account that lives only in this browser. Add an email to keep it, or sign in to one you already have.'),
+      !onWifi() && !me.email && h('div', { class: 'row wrap' }, email,
         action('Keep this account', async () => {
           must(await db.auth.updateUser({ email: email.value.trim() }));
           toast('Check your email and confirm the address.');
@@ -379,7 +379,7 @@ export async function communityScreen(start = 'feed') {
           must(await db.auth.signInWithOtp({ email: email.value.trim(), options: { shouldCreateUser: false } }));
           toast('Check your email for the code.');
         }, { class: 'pill small' })),
-      !me.email && h('div', { class: 'row' }, code, action('Sign in', async () => {
+      !onWifi() && !me.email && h('div', { class: 'row' }, code, action('Sign in', async () => {
         must(await db.auth.verifyOtp({ email: email.value.trim(), token: code.value.trim(), type: 'email' }));
         await connect();
         await show('profile');

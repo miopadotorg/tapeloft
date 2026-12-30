@@ -2,7 +2,7 @@
 import { app, onChange, refresh } from './app.js';
 import {
   collab, onCollab, configured, peers, colorFor, inviteLink, displayName, shareSong, joinSong,
-  sendMessage, removeMember, resetInvite, leaveSong, stopSharing, markRead
+  sendMessage, removeMember, resetInvite, leaveSong, stopSharing, markRead, onWifi, wifiAddress
 } from './collab.js';
 import { isHosted } from './files.js';
 import { $, h, modal, toast } from './dom.js';
@@ -60,6 +60,7 @@ function startView() {
       h('section', { class: 'card' },
         h('h3', {}, 'Work on this song together'),
         h('p', { class: 'meta' }, 'Share it to get an invite link. Anyone with the link can edit the song, hear its recordings and chat.'),
+        onWifi() && h('p', { class: 'meta', id: 'wifi-note' }, `Sharing stays on this Wi-Fi. Others on it open ${wifiAddress()}`),
         name,
         action('Share this song', async () => { await shareSong(needName(name)); }, { class: 'pill white', id: 'collab-share' })),
       h('section', { class: 'card' },
@@ -137,8 +138,8 @@ function liveView() {
 
 const kind = () => (isHosted() ? 'hosted' : !configured() ? 'setup' : collab.songId ? 'live' : 'start');
 const VIEWS = {
-  hosted: () => notice('Collaboration needs your own web address', 'The copy of Tapeloft inside Claude cannot connect to Supabase. Put the app on a web host and open it there.'),
-  setup: () => notice('Collaboration is not set up yet', 'Add your Supabase project address and publishable key to js/config.js. The README lists the steps.'),
+  hosted: () => notice('Sharing needs your own copy', 'The copy of Tapeloft inside Claude cannot share. To share over your Wi-Fi, download Tapeloft to a computer and start it with: node wifi/server.mjs'),
+  setup: () => notice('Sharing is not started', 'To share over your Wi-Fi, start Tapeloft on a computer with: node wifi/server.mjs. To share over the internet instead, add a Supabase project to js/config.js.'),
   start: startView,
   live: liveView
 };

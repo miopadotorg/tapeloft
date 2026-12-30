@@ -1,8 +1,8 @@
 # Tapeloft
 
-Version 1.3. See [CHANGELOG.md](CHANGELOG.md).
+Version 1.4. See [CHANGELOG.md](CHANGELOG.md).
 
-A multitrack music studio that runs in the browser: an original alternative to online studios such as BandLab. It is a static site with no build step and no server code.
+A multitrack music studio that runs in the browser: an original alternative to online studios such as BandLab. It is a static site with no build step. An optional small server shares it over your Wi-Fi.
 
 ## Run it
 
@@ -69,11 +69,28 @@ This is a free general-purpose soundfont. It does not match the large commercial
 
 If playback still crackles, set **Audio buffer** to Large. Phones use it by default.
 
+## Share over Wi-Fi
+
+Songs, chat, recordings and the community can stay on your own network: one computer keeps them, and the others connect to it over Wi-Fi. No account, no Supabase and no internet service is involved.
+
+1. On a computer (not a phone), install [Node.js](https://nodejs.org) and download Tapeloft.
+2. In the Tapeloft folder, run `node wifi/server.mjs`, or double-click `start-wifi.bat` (Windows) or `start-wifi.command` (Mac).
+3. On that computer open the `http://localhost:8000/` address it prints. Press **Invite**, **Share this song**, and send the link.
+4. Phones and other computers on the same Wi-Fi open the link. The first time, the browser warns about the certificate: choose **Advanced** or **Show details**, then continue.
+
+- The certificate is made by your computer so that the microphone works on the other devices. The warning appears because no company has signed it.
+- If other devices cannot connect, allow Node.js through the computer's firewall (on Windows, for private networks). Some guest, school and office Wi-Fi networks block devices from reaching each other.
+- Sharing works while the server is running. Everything shared is kept in `wifi/data/` on that computer. Delete that folder to start over.
+- **Anyone on the same Wi-Fi who has the address can use the community.** A shared song still needs its invite link. Do not run it on public Wi-Fi.
+- If the computer's network address changes, the other devices see it as a new site: they get the warning again and need a new invite link.
+- Songs you made at another address (a web host, or the copy inside claude.ai) are not there. Export a project file and import it.
+- On a Wi-Fi without internet, MP3 export, downloading AI models and the instruments that do not ship with the app are unavailable. Published tracks are then stored as WAV.
+
 ## Collaboration
 
-With a [Supabase](https://supabase.com) project, several people can work on one song: invite links, live edits, who is online and on which track, chat, and shared recordings. Without one, everything else works as before.
+Several people can work on one song: invite links, live edits, who is online and on which track, chat, and shared recordings. It works over your Wi-Fi as above, or over the internet with a [Supabase](https://supabase.com) project.
 
-### Set it up
+### Set it up over the internet
 
 1. Create a Supabase project.
 2. In the SQL editor, run `supabase/migrations/20261230000000_collaboration.sql` once.
@@ -94,20 +111,22 @@ Invite links point at the address you opened the app from, so a link made on `lo
 ### Who can get in
 
 - Anyone with the invite link can join as an editor, and editors can change or delete anything in the song. The owner can replace the link, remove people or stop sharing.
-- Database rules keep a song, its chat and its recordings from everyone who is not a member.
-- Sign-ins are tied to the browser. Clearing site data loses that identity: you would need the link to rejoin, and an owner could no longer manage the song.
-- Anyone who finds your site can create anonymous users. For a public site, turn on CAPTCHA protection in Supabase (the app would need to send the CAPTCHA token) or keep an eye on usage.
+- The server's rules keep a song, its chat and its recordings from everyone who is not a member.
+- Sign-ins are tied to the browser and the address. Clearing site data loses that identity: you would need the link to rejoin, and an owner could no longer manage the song.
+- With Supabase, anyone who finds your site can create anonymous users. For a public site, turn on CAPTCHA protection in Supabase (the app would need to send the CAPTCHA token) or keep an eye on usage.
 
 ## Community
 
-With the same Supabase project, **Tools > Community** adds profiles, a feed of published tracks with likes, comments, follows and remixes, direct messages, an opportunities board with submissions, and private cloud songs.
+Over Wi-Fi or with the same Supabase project, **Tools > Community** adds profiles, a feed of published tracks with likes, comments, follows and remixes, direct messages, an opportunities board with submissions, and private cloud songs.
 
-### Set it up
+On Wi-Fi it needs no setup, there are no email accounts, and reports are saved in `wifi/data/db.json`.
+
+### Set it up over the internet
 
 1. After the collaboration steps above, run `supabase/migrations/20261231000000_community.sql` once.
 2. To open cloud songs on a second device, people add an email under **Profile > Account** and sign in with the emailed code. For that, edit the "Magic Link" email template to include `{{ .Token }}`, and set up your own SMTP server for more than a few emails.
 
-### Before you open it to strangers
+### Before you open it to strangers on the internet
 
 - Published tracks and covers are public to anyone who has their address.
 - People can block each other and report posts. Reports land in the `reports` table; **nobody is notified**, so check it in the dashboard and remove posts there.
@@ -145,6 +164,12 @@ node tests/features.mjs
 
 ```bash
 node tests/ai.mjs
+```
+
+`tests/wifi.mjs` starts the Wi-Fi server and uses it from two addresses, with no setup.
+
+```bash
+node tests/wifi.mjs
 ```
 
 `tests/collab.mjs` and `tests/community.mjs` run two browsers against a local Supabase (`supabase start`, with anonymous sign-ins on and the migrations applied). They need `SUPABASE_URL`, `SUPABASE_KEY` and `SUPABASE_LIB`, the path to `supabase.js` from the `@supabase/supabase-js` package.

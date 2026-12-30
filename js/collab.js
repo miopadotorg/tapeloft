@@ -1,10 +1,10 @@
-// Shared songs through Supabase.
+// Shared songs, through Supabase on the internet or through a Tapeloft computer on the same Wi-Fi.
 //
 // The server keeps one ordered log of changes per song. Each browser holds `base` (the song as far as the
 // log has been read), `pending` (its own changes not yet in the log) and the song on screen, which is
 // always base + pending. When someone else's change arrives it goes into base and the screen is brought
 // back to base + pending, so everyone converges on the log's order.
-import { SUPABASE_URL, SUPABASE_KEY } from './config.js';
+import * as config from './config.js';
 import { app, engine, buffers, hooks, refresh, onChange, scheduleSave, flushSave, storeAudio, openProject } from './app.js';
 import { setBar, uid } from './model.js';
 import { diff, apply } from './diff.js';
@@ -18,7 +18,9 @@ const PEER_COLORS = ['#ff5d73', '#ffb014', '#1fc16b', '#22d3e0', '#2f95ff', '#b4
 // Settings that stay with each person: playback switches, the loop region and which automation lane shows.
 const personal = (path, key) => (!path.length && ['id', 'cloud', 'metronome', 'countIn', 'loop'].includes(key)) || key === 'autoParam';
 
-export const configured = () => Boolean(SUPABASE_URL && SUPABASE_KEY);
+// wifi/server.mjs serves its own config.js, which says so.
+export const onWifi = () => Boolean(config.WIFI);
+export const configured = () => onWifi() || Boolean(config.SUPABASE_URL && config.SUPABASE_KEY);
 export const available = () => configured() && !isHosted();
 
 const blank = () => ({ status: 'off', songId: null, role: null, userId: null, code: null, members: [], online: [], messages: [], unread: 0, error: '' });
@@ -31,7 +33,9 @@ const emit = () => listeners.forEach((fn) => fn());
 
 export const colorFor = (id) => PEER_COLORS[[...String(id)].reduce((n, c) => (n * 31 + c.charCodeAt(0)) >>> 0, 0) % PEER_COLORS.length];
 export const peers = () => collab.online.filter((p) => p.key !== tabId);
-export const inviteLink = () => (collab.code ? `${location.origin}${location.pathname}?join=${collab.code}` : '');
+// On Wi-Fi the link names the computer's network address, even if the owner opened it as localhost.
+export const inviteLink = () => (collab.code ? `${config.WIFI_URL || `${location.origin}${location.pathname}`}?join=${collab.code}` : '');
+export const wifiAddress = () => config.WIFI_URL || `${location.origin}/`;
 
 export function displayName(next) {
   try {
@@ -53,8 +57,9 @@ function loadLibrary() {
   });
 }
 function client() {
-  clientPromise ??= loadLibrary()
-    .then(() => window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY))
+  clientPromise ??= (onWifi()
+    ? import('./wifi.js').then((m) => m.wifiClient())
+    : loadLibrary().then(() => window.supabase.createClient(config.SUPABASE_URL, config.SUPABASE_KEY)))
     .catch((err) => { clientPromise = null; throw err; });
   return clientPromise;
 }
