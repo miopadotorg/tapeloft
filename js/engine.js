@@ -304,6 +304,10 @@ export function mixKey(p) {
   return JSON.stringify([p.id, p.bpm, p.sig, p.swing, p.master, p.loop.on ? p.loop.end : 0, tracks]);
 }
 
+// The clips, with the audio each plays. A recording that holds one the song no longer has must not be
+// played: it would sound what was just undone or deleted.
+const clipsIn = (p) => p.tracks.flatMap((t) => t.clips.map((c) => `${c.id} ${c.audioId || ''}`));
+
 export class Engine {
   constructor(getProject, buffers) {
     this.mix = null;
@@ -346,6 +350,14 @@ export class Engine {
   sync() {
     this.graph?.sync(this.getProject());
     this.freshenSoon();
+    // Something was taken out while its recording plays: play live until the new one is ready.
+    if (this.playing && this.fromMix && !this.holdOff() && this.mixOutdated()) this.resync();
+  }
+
+  // Whether the recording still sounds something that has been removed.
+  mixOutdated() {
+    const now = new Set(clipsIn(this.getProject()));
+    return !!this.mix && this.mix.clips.some((c) => !now.has(c));
   }
 
   get smooth() { return playbackSetting() === 'smooth'; }
@@ -363,12 +375,14 @@ export class Engine {
   async prepare() {
     // Loops again if the song was edited while it rendered.
     for (;;) {
+      // Going back to what is already rendered drops any newer render.
+      if (this.mixReady()) this.rendering = null;
       if (!this.canSmooth() || this.mixReady()) return;
       const p = this.getProject();
       const key = mixKey(p);
       if (this.rendering?.key !== key) {
         const copy = structuredClone(p);
-        const job = { key, progress: 0 };
+        const job = { key, progress: 0, clips: clipsIn(copy) };
         this.rendering = job;
         job.done = renderMix(copy, this.buffers, {
           beats: copy.loop.on ? copy.loop.end : 0,
@@ -382,7 +396,7 @@ export class Engine {
       try {
         const buffer = await job.done;
         if (this.rendering === job) {
-          this.mix = { key, buffer, id: p.id, bpm: JSON.parse(key)[1] };
+          this.mix = { key, buffer, id: p.id, bpm: JSON.parse(key)[1], clips: job.clips };
           this.rendering = null;
           return;
         }
@@ -432,7 +446,7 @@ export class Engine {
     this.fresh = true;
     this.playing = true;
     // An older recording of this song still beats stuttering; tempo changes would put it out of step.
-    this.fromMix = this.canSmooth() && this.mix?.id === p.id && this.mix.bpm === p.bpm;
+    this.fromMix = this.canSmooth() && this.mix?.id === p.id && this.mix.bpm === p.bpm && !this.mixOutdated();
     if (this.fromMix) this.startMix(t0, start, !noLoop);
     this.tick();
     this.timer = setInterval(() => this.tick(), 25);

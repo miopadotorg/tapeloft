@@ -534,6 +534,23 @@ assert.equal((await playback()).playing, true);
 await until(page, async () => (await import('/js/app.js')).engine.mixReady());
 await page.waitForTimeout(200);
 assert.deepEqual(await playback(), { playing: true, fromMix: true, ready: true, sounds: 1 });
+// What is undone or deleted must stop sounding at once, not when the next recording is ready.
+const stale = () => evaluate(async () => { const { engine } = await import('/js/app.js'); return engine.fromMix && !engine.mixReady(); });
+await evaluate(async () => {
+  const { edit, app, engine } = await import('/js/app.js');
+  edit(() => { app.project.tracks[2].clips.push({ ...structuredClone(app.project.tracks[2].clips[0]), id: 'extra', start: 32 }); });
+  await engine.prepare();
+  engine.swapMix();
+});
+assert.equal(await stale(), false);
+await page.click('#undo');
+assert.equal(await stale(), false, 'undo keeps playing what it removed');
+await until(page, async () => { const { engine } = await import('/js/app.js'); return engine.fromMix && engine.mixReady(); });
+await evaluate(async () => { const { edit, app } = await import('/js/app.js'); edit(() => { app.project.tracks[2].clips.length = 0; }); });
+assert.equal(await stale(), false, 'deleting keeps playing what it removed');
+await until(page, async () => { const { engine } = await import('/js/app.js'); return engine.fromMix && engine.mixReady(); });
+await page.click('#undo');
+assert.equal((await playback()).playing, true);
 await page.click('#play');
 await page.click('#sig');
 await page.selectOption('#set-playback', 'live');

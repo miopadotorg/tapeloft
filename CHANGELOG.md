@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.4.1
+
+- Fixed: after Undo or deleting a clip during smooth playback, the removed audio kept playing until the song was rendered again. It now stops at once.
+
 ## 1.4
 
 - Share over your own Wi-Fi: run `node wifi/server.mjs` on a computer and everyone on the network can collaborate and use the community, with no accounts, no Supabase and no internet service
