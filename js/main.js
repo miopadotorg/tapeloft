@@ -266,7 +266,7 @@ async function importMidi(file) {
       app.clipId = t.clips[0].id;
     }
   }, { audio: true });
-  toast(`Imported ${name}.${empty ? '' : ` The file was written at ${bpm} bpm.`}`);
+  toast(`Imported ${name}.${empty || !bpm ? '' : ` The file was written at ${bpm} bpm.`}`);
 }
 
 async function importFiles(files) {
@@ -356,7 +356,9 @@ function bind() {
     if (panel) showPanel(panel.dataset.panel);
   });
   $('#project-name').addEventListener('change', (e) => edit(() => { app.project.name = e.target.value.trim() || 'Untitled song'; }));
-  $('#bpm').addEventListener('change', (e) => setTempo(Number(e.target.value)));
+  engine.onState = updateTransport;
+  engine.onQuiet = () => { preparing = false; updateTransport(); };
+  $('#bpm').addEventListener('change', (e) => { setTempo(Number(e.target.value)); e.target.value = app.project.bpm; });
   $('#master-vol').addEventListener('input', (e) => {
     begin();
     app.project.master.vol = Number(e.target.value);
@@ -371,6 +373,7 @@ function bind() {
   document.addEventListener('history', updateHistory);
   document.addEventListener('saved', () => { $('#saved-time').textContent = savedText(); });
   timeline.isPhone.addEventListener('change', refresh);
+  timeline.isShort.addEventListener('change', refresh);
   addEventListener('resize', () => timeline.render());
   addEventListener('pagehide', flushSave);
   // Unlock audio on the first interaction.

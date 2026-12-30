@@ -591,6 +591,124 @@ assert.ok(await evaluate(async () => {
 }));
 step('recorded drum kits load and play');
 
+// Fixes from a walk through every feature.
+await page.reload();
+await page.waitForSelector('.clip');
+const run = (body) => page.evaluate(`(async () => {
+  const A = await import('/js/app.js'); const { app, engine, edit } = A;
+  ${body}
+})()`);
+
+// Normalize measures the trimmed part, and a split piece keeps no fade longer than it.
+await run(`
+  engine.wake(); const rate = engine.ctx.sampleRate;
+  const b = new AudioBuffer({ length: rate * 4, numberOfChannels: 1, sampleRate: rate });
+  b.getChannelData(0).forEach((_, i, d) => { d[i] = (i < rate ? 0.9 : 0.1) * Math.sin(i / 20); });
+  await A.storeAudio('fixwave', b);
+  edit(() => { app.project.name = 'Song with fixwave'; });
+  const t = app.project.tracks.find((x) => x.type === 'audio');
+  edit(() => { t.clips = [{ id: 'fixclip', type: 'audio', name: 'quiet', start: 0, audioId: 'fixwave', offset: 2, dur: 2, gain: 1, fadeIn: 0, fadeOut: 0 }]; app.trackId = t.id; app.clipId = 'fixclip'; app.panel = 'editor'; }, { audio: true });`);
+await page.click('#panel button:has-text("Normalize")');
+assert.equal(await run('return A.clip().gain;'), 3);
+await run(`const c = A.clip(); c.offset = 0; c.dur = 4; c.fadeIn = 2; c.fadeOut = 2; c.gain = 1; engine.seek((0.5 * app.project.bpm) / 60); A.refresh();`);
+await page.click('#panel button:has-text("Split at playhead")');
+const pieces = await run(`return A.track().clips.map((c) => [c.dur, c.fadeIn, c.fadeOut]);`);
+assert.ok(pieces.every(([d, i, o]) => i <= d / 2 && o <= d / 2), JSON.stringify(pieces));
+await run(`const c = A.clip(); c.takes = [c.audioId]; c.comp = [0]; A.refresh();`);
+await page.click('#panel button:has-text("Reverse")');
+await until(page, async () => { const { clip } = await import('/js/app.js'); return !clip().takes && !clip().comp; });
+step('normalize, split and reverse treat a trimmed clip correctly');
+
+// The piano roll covers notes outside C1 to C7 and keeps them there.
+await run(`const t = app.project.tracks[1]; app.trackId = t.id; app.clipId = t.clips[0].id; edit(() => { t.clips[0].notes.push({ p: 12, s: 0, d: 1, v: 0.8 }, { p: 110, s: 1, d: 1, v: 0.8 }); }, { audio: true }); app.panel = 'editor'; A.refresh();`);
+assert.equal(await page.$eval('#roll', (c) => c.height), (120 - 12 + 1) * 14);
+await page.click('#panel button:has-text("Octave up")');
+await page.click('#panel button:has-text("Octave up")');
+assert.equal(await run('return Math.max(...A.clip().notes.map((n) => n.p));'), 122, 'no note passes 127');
+
+// The tempo box shows the tempo used, and Snap "Bar" follows the time signature.
+await page.fill('#bpm', '500');
+await page.press('#bpm', 'Enter');
+assert.equal(await page.inputValue('#bpm'), '240');
+await page.locator('#bpm').blur();
+await page.click('#sig');
+await page.selectOption('#snap', '4');
+await page.selectOption('#set-sig', '3');
+assert.equal(await page.inputValue('#snap'), '3');
+await closeDialog();
+
+// A new song made from a 3/4 one is a clean 4/4.
+await page.click('[data-act="songs"]');
+await page.click('#new-song');
+await until(page, async () => (await import('/js/app.js')).app.project.name === 'Untitled song');
+assert.deepEqual(await run('const c = app.project.tracks[0].clips[0]; return [app.project.sig, c.length, c.pattern];'), [4, 4, 4]);
+
+// Deleting a song frees the recordings only it used.
+assert.ok(await run(`return !!await (await import('/js/storage.js')).get('audio', 'fixwave');`));
+await page.click('[data-act="songs"]');
+const old = page.locator('.song', { hasText: 'Song with fixwave' });
+await old.locator('button:has-text("Delete")').click();
+await old.locator('button:has-text("Confirm delete")').click();
+await until(page, async () => !await (await import('/js/storage.js')).get('audio', 'fixwave'));
+await closeDialog();
+step('note range, tempo box, snap, new song and song deletion');
+
+// A four-beat loop loses no notes in 3/4: twelve beats are three times round a one-bar loop.
+await run(`edit(() => { app.project.sig = 3; }); A.refresh(); (await import('/js/screens.js')).looperDialog();`);
+const looped = await run(`
+  const { LOOPS } = await import('/js/loops.js');
+  engine.wake();
+  let count = 0;
+  const make = engine.ctx.createBufferSource.bind(engine.ctx);
+  engine.ctx.createBufferSource = () => { const s = make(); const go = s.start.bind(s); s.start = (...a) => { count++; go(...a); }; return s; };
+  const from = engine.ctx.currentTime;
+  document.querySelector('[data-looper="head-nod"]').click();
+  while (engine.ctx.currentTime - from < (60 / app.project.bpm) * 12 - 0.3) await new Promise((r) => setTimeout(r, 20));
+  delete engine.ctx.createBufferSource;
+  return [count, LOOPS.find((l) => l.id === 'head-nod').notes.length];`);
+assert.ok(looped[0] >= looped[1] * 3, `looper played ${looped[0]} of ${looped[1] * 3} notes`);
+await closeDialog();
+await run(`edit(() => { app.project.sig = 4; }); A.refresh();`);
+
+// Another screen taking over stops the song, cancels a pending Play and leaves the button right.
+await page.click('#play');
+await until(page, async () => (await import('/js/app.js')).engine.playing);
+await run(`(await import('/js/screens.js')).masteringScreen();`);
+assert.equal(await page.$eval('#play', (e) => e.dataset.icon), 'play');
+await closeDialog();
+await run(`edit(() => { app.project.bpm = 97; }, { audio: true }); engine.seek(0);`);
+await page.click('#play');
+await run('engine.quiet();');
+await page.waitForTimeout(4000);
+assert.equal(await run('return engine.playing;'), false);
+
+// Leaving the pads keeps what was being recorded and lets the microphone go.
+await run(`(await import('/js/library.js')).addInstrument('sampler'); app.panel = 'source'; A.refresh();`);
+await page.click('#pad-record');
+await page.waitForTimeout(1200);
+await run(`app.panel = 'mixer'; A.refresh();`);
+await until(page, async () => (await import('/js/app.js')).track().pads[0].name === 'Recording');
+step('looper in 3/4, takeover by other screens and pad recording');
+
+// A phone held sideways: the panel gets the whole space, whatever the phone's width.
+const phone = await browser.newContext({ viewport: { width: 915, height: 412 }, hasTouch: true, isMobile: true });
+const small = await phone.newPage();
+small.on('pageerror', (e) => errors.push(e.message));
+await small.goto(url);
+await small.waitForSelector('.clip');
+assert.ok(await small.isHidden('#tabs'), 'phone layout');
+assert.ok(await small.isVisible('.phone-transport [data-act="sounds"]'));
+await small.click('[data-track] .clip');
+await small.evaluate(async () => (await import('/js/timeline.js')).openPanel('source'));
+const room = await small.evaluate(() => [document.querySelector('#panel').offsetHeight, document.querySelector('#workspace').offsetHeight]);
+assert.equal(room[0], room[1]);
+await small.setViewportSize({ width: 320, height: 640 });
+await small.waitForTimeout(200);
+assert.ok(await small.evaluate(() => document.querySelector('#export').getBoundingClientRect().right <= innerWidth), 'header fits 320px');
+assert.ok(await small.isHidden('.phone-transport [data-act="sounds"]'));
+await phone.close();
+step('phone layout sideways and at 320px');
+
 assert.deepEqual(errors, []);
 step('no page errors');
 await browser.close();

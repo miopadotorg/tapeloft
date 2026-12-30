@@ -271,9 +271,9 @@ function click(g, time, accent) {
 
 // How much audio the device prepares in advance. More is safer against crackling; less feels quicker to play.
 export const BUFFERS = {
-  low: { name: 'Small (quickest keys and pads)', hint: 'interactive' },
+  low: { name: 'Small', hint: 'interactive' },
   medium: { name: 'Medium', hint: 0.04 },
-  large: { name: 'Large (stops crackling)', hint: 'playback' }
+  large: { name: 'Large', hint: 'playback' }
 };
 export function bufferSetting() {
   try {
@@ -285,7 +285,7 @@ export function bufferSetting() {
 
 // Smooth playback renders the whole song to audio first and plays that one recording, so a slow
 // device cannot stutter. Live playback makes every sound as it goes, so edits are heard at once.
-export const PLAYBACK = { smooth: 'Smooth (no stuttering)', live: 'Live (edits heard at once)' };
+export const PLAYBACK = { smooth: 'Smooth', live: 'Live' };
 export function playbackSetting() {
   try {
     const saved = localStorage.getItem('tapeloft.playback');
@@ -450,6 +450,7 @@ export class Engine {
     if (this.fromMix) this.startMix(t0, start, !noLoop);
     this.tick();
     this.timer = setInterval(() => this.tick(), 25);
+    this.onState?.();
     return { time: t0, beat: start };
   }
 
@@ -548,6 +549,13 @@ export class Engine {
     for (const v of this.voices) v.kill(t);
     this.voices.clear();
     this.graph?.release();
+    this.onState?.();
+  }
+
+  // Another screen is about to make sound: stop, including a Play still being prepared.
+  quiet() {
+    this.onQuiet?.();
+    this.pause();
   }
 
   pause() {

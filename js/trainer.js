@@ -47,7 +47,7 @@ export function voiceTrainer() {
 
   async function listen() {
     engine.wake();
-    engine.pause();
+    engine.quiet();
     ctx = engine.ctx;
     if (navigator.audioSession) navigator.audioSession.type = 'play-and-record';
     // Echo cancelling keeps the guide tone out of the microphone as far as the device can.

@@ -13,18 +13,18 @@
 </head>
 <body>
   <claude-header class="topbar">
-    <button class="bare menu-button" id="songs" data-act="songs" aria-label="Songs" title="Songs"><span class="desk" data-icon="menu" data-size="22"></span><span class="mobi" data-icon="exit" data-size="24"></span></button>
+    <button class="bare menu-button" id="songs" data-act="songs" aria-label="Songs" title="Songs"><span class="desk" data-icon="menu" data-size="22"></span><span class="mobi" data-icon="menu" data-size="22"></span><span class="cap">Songs</span></button>
     <span class="brand desk"><span data-icon="logo" data-size="26"></span>Tapeloft</span>
     <nav class="segmented phone-tabs mobi" aria-label="View">
-      <button data-act="tracks" data-icon="wave" data-size="20" aria-label="Tracks" aria-selected="true"></button>
-      <button data-act="lyrics" data-icon="feather" data-size="20" aria-label="Lyrics and notes" aria-selected="false"></button>
-      <button data-act="settings" data-icon="gear" data-size="20" aria-label="Settings"></button>
+      <button data-act="tracks" data-icon="wave" data-size="20" aria-label="Tracks" aria-selected="true"><span class="cap">Tracks</span></button>
+      <button data-act="lyrics" data-icon="feather" data-size="20" aria-label="Lyrics and notes" aria-selected="false"><span class="cap">Lyrics</span></button>
+      <button data-act="settings" data-icon="gear" data-size="20" aria-label="Settings"><span class="cap">Settings</span></button>
     </nav>
     <input id="project-name" class="desk" aria-label="Song name" maxlength="60" spellcheck="false">
     <span class="saved desk">Last saved<b id="saved-time">never</b></span>
-    <button class="collab-button" id="collab" data-act="collab" data-icon="people" data-size="20" aria-label="Collaborate" title="Collaborate"><span class="desk">Invite</span><span id="peer-stack" class="desk"></span><b id="unread" hidden></b></button>
+    <button class="collab-button" id="collab" data-act="collab" data-icon="people" data-size="20" aria-label="Collaborate" title="Collaborate"><span class="desk">Invite</span><span id="peer-stack" class="desk"></span><span class="cap">Invite</span><b id="unread" hidden></b></button>
     <button class="pill desk" id="save" data-act="save">Save</button>
-    <button class="export" id="export" data-act="export" aria-label="Export"><span class="desk">Export</span><span class="mobi" data-icon="cloud" data-size="26"></span></button>
+    <button class="export" id="export" data-act="export" aria-label="Export"><span class="desk">Export</span><span class="mobi" data-icon="cloud" data-size="22"></span><span class="cap">Export</span></button>
   </claude-header>
 
   <div class="controls desk">
@@ -83,6 +83,7 @@
 
   <nav class="phone-transport mobi" aria-label="Transport">
     <button class="bare" data-act="mixer" data-icon="mixer" data-size="24" aria-label="Mixer"></button>
+    <button class="bare short-only" data-act="sounds" data-icon="addnote" data-size="24" aria-label="Sound library"></button>
     <button class="bare" data-act="undo" data-icon="undo" data-size="24" aria-label="Undo"></button>
     <button class="bare" data-act="tostart" data-icon="tostart" data-size="22" aria-label="Back to start"></button>
     <button class="big-record" data-act="record" aria-label="Record" aria-pressed="false"><i></i></button>

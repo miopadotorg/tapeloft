@@ -22,7 +22,7 @@ const RULES = [
   [/\b(reverb\w*|hall|church|cathedral|stadium|huge|gema|aula|gereja|masjid|stadion|megah)\b/, 'big reverb', [['reverb', { type: 'Hall', mix: 0.42, size: 0.85 }]]],
   [/\b(room|intimate|small space|ruangan|kamar|dekat)\b/, 'small room', [['reverb', { type: 'Room', mix: 0.2 }]]],
   [/\b(spring|surf|amp)\b/, 'spring reverb', [['reverb', { type: 'Spring', mix: 0.3 }]]],
-  [/\b(space|dream\w*|ambient|atmospher\w*|melayang|mimpi|luas)\b/, 'dreamy space', [['delay', { time: '1/4', mix: 0.25 }], ['reverb', { type: 'Hall', mix: 0.45, size: 0.9 }]]],
+  [/\b(space\w*|spacious|spacey|dream\w*|ambient|atmospher\w*|melayang|mimpi|luas)\b/, 'dreamy space', [['delay', { time: '1/4', mix: 0.25 }], ['reverb', { type: 'Hall', mix: 0.45, size: 0.9 }]]],
   [/\b(under ?water|bawah air|tenggelam)\b/, 'under water', [['filter', { mode: 'LPF', frequency: 0.42, resonance: 0.3, depth: 0.2 }], ['chorus', { mix: 0.6 }]]]
 ];
 // Signal order, so the result sounds sensible however the words were typed.

@@ -1,5 +1,5 @@
 // Clip editors: drum step grid, piano roll and audio clip settings.
-import { BAR, clipBeats, uid, clamp } from './model.js';
+import { BAR, clipBeats, uid, clamp, inKey } from './model.js';
 import { app, engine, buffers, begin, end, edit, track, clip, storeAudio } from './app.js';
 import { DRUM_LANES, PRESETS } from './sound.js';
 import { h, drag, slider, toast } from './dom.js';
@@ -41,7 +41,8 @@ function lengthSelect(c) {
         c.pattern = next;
         c.offset %= next;
       })
-    }, ...[1, 2, 4, 8].map((n) => h('option', { value: n * BAR }, `${n} bar${n > 1 ? 's' : ''}`))));
+    }, ...[1, 2, 4, 8].map((n) => h('option', { value: n * BAR }, `${n} bar${n > 1 ? 's' : ''}`)),
+    ![1, 2, 4, 8].some((n) => n * BAR === c.pattern) && h('option', { value: c.pattern }, `${c.pattern} beats`)));
 }
 
 function drumGrid(t, c) {
@@ -136,7 +137,13 @@ function patternBar(t, c) {
 function pianoRoll(t, c) {
   const beats = c.pattern;
   const width = beats * 4 * STEP_W;
-  const height = (HIGH - LOW + 1) * ROW;
+  // C1 to C7, stretched by whole octaves when a clip has notes beyond that.
+  const low = Math.floor(c.notes.reduce((a, n) => Math.min(a, n.p), LOW) / 12) * 12;
+  const high = Math.ceil(c.notes.reduce((a, n) => Math.max(a, n.p), HIGH) / 12) * 12;
+  const height = (high - low + 1) * ROW;
+  const key = app.project.key;
+  // With a song key set, the notes outside it are the dark rows.
+  const rowShade = (p) => (key.root < 0 ? (black(p) ? '#111315' : '#181b1e') : inKey(key, p) ? '#20242a' : '#0e0f11');
   const keys = h('canvas', { class: 'roll-keys', width: KEY_W, height });
   const canvas = h('canvas', { class: 'roll-grid', width, height, id: 'roll', tabindex: 0, 'aria-label': 'Piano roll' });
   const px = STEP_W * 4;
@@ -146,8 +153,8 @@ function pianoRoll(t, c) {
     const k = keys.getContext('2d');
     const g = canvas.getContext('2d');
     g.clearRect(0, 0, width, height);
-    for (let p = LOW; p <= HIGH; p++) {
-      const y = (HIGH - p) * ROW;
+    for (let p = low; p <= high; p++) {
+      const y = (high - p) * ROW;
       k.fillStyle = black(p) ? '#22252a' : '#e8eaed';
       k.fillRect(0, y, KEY_W, ROW - 1);
       if (p % 12 === 0) {
@@ -155,7 +162,7 @@ function pianoRoll(t, c) {
         k.font = '10px sans-serif';
         k.fillText(`C${p / 12 - 1}`, KEY_W - 20, y + ROW - 3);
       }
-      g.fillStyle = black(p) ? '#111315' : '#181b1e';
+      g.fillStyle = rowShade(p);
       g.fillRect(0, y, width, ROW - 1);
       if (p % 12 === 0) { g.fillStyle = '#3a3f46'; g.fillRect(0, y + ROW - 1, width, 1); }
     }
@@ -167,18 +174,18 @@ function pianoRoll(t, c) {
       if (n.s >= beats) continue;
       g.globalAlpha = 0.45 + n.v * 0.55;
       g.fillStyle = t.color;
-      g.fillRect(n.s * px + 1, (HIGH - n.p) * ROW, Math.max(4, n.d * px - 2), ROW - 1);
+      g.fillRect(n.s * px + 1, (high - n.p) * ROW, Math.max(4, n.d * px - 2), ROW - 1);
       g.globalAlpha = 1;
       if (n === selectedNote) {
         g.strokeStyle = '#fff';
         g.lineWidth = 2;
-        g.strokeRect(n.s * px + 2, (HIGH - n.p) * ROW + 1, Math.max(3, n.d * px - 4), ROW - 3);
+        g.strokeRect(n.s * px + 2, (high - n.p) * ROW + 1, Math.max(3, n.d * px - 4), ROW - 3);
       }
     }
   };
 
   const hit = (x, y) => {
-    const p = HIGH - Math.floor(y / ROW);
+    const p = high - Math.floor(y / ROW);
     const beat = x / px;
     return { p, beat, note: [...c.notes].reverse().find((n) => n.p === p && beat >= n.s && beat < n.s + n.d) };
   };
@@ -207,7 +214,7 @@ function pianoRoll(t, c) {
     const created = !note;
     if (created) {
       const s = Math.floor(beat / grid) * grid;
-      note = { p: clamp(p, LOW, HIGH), s, d: Math.min(lastLength, beats - s), v: 0.8 };
+      note = { p: clamp(p, low, high), s, d: Math.min(lastLength, beats - s), v: 0.8 };
       c.notes.push(note);
     }
     selectedNote = note;
@@ -222,7 +229,7 @@ function pianoRoll(t, c) {
         note.d = clamp(q(original.d + dx / px), app.snap || 0.0625, beats - note.s);
       } else {
         note.s = clamp(q(original.s + dx / px), 0, beats - note.d);
-        const next = clamp(original.p - Math.round(dy / ROW), LOW, HIGH);
+        const next = clamp(original.p - Math.round(dy / ROW), low, high);
         if (next !== note.p) { note.p = next; audition(t, next); }
       }
       draw();
@@ -235,6 +242,8 @@ function pianoRoll(t, c) {
   });
 
   const transform = (fn) => () => { edit(() => c.notes.forEach(fn)); };
+  // Moves all the notes or none, so a chord keeps its shape.
+  const octave = (by) => () => { if (c.notes.every((n) => n.p + by >= 0 && n.p + by <= 127)) edit(() => c.notes.forEach((n) => { n.p += by; })); };
   const velocity = h('input', {
     type: 'range', id: 'velocity', min: 0.1, max: 1, step: 0.05, value: selectedNote?.v ?? 0.8,
     oninput: (e) => { if (selectedNote) { begin(); selectedNote.v = Number(e.target.value); draw(); } },
@@ -245,25 +254,28 @@ function pianoRoll(t, c) {
   const scroller = h('div', { class: 'scroller roll' }, keys, canvas);
   if (rollClip !== c.id) {
     const mean = c.notes.length ? c.notes.reduce((a, n) => a + n.p, 0) / c.notes.length : 60;
-    rollScroll = { top: (HIGH - mean) * ROW - 80, left: 0 };
+    rollScroll = { top: (high - mean) * ROW - 80, left: 0, high };
     rollClip = c.id;
   }
+  // Keep the same notes in view when the range grows.
+  rollScroll.top += (high - rollScroll.high) * ROW;
+  rollScroll.high = high;
   const scroll = rollScroll;
   requestAnimationFrame(() => {
     scroller.scrollTop = scroll.top;
     scroller.scrollLeft = scroll.left;
-    scroller.addEventListener('scroll', () => { rollScroll = { top: scroller.scrollTop, left: scroller.scrollLeft }; });
+    scroller.addEventListener('scroll', () => { rollScroll = { top: scroller.scrollTop, left: scroller.scrollLeft, high }; });
   });
 
   return h('div', { class: 'editor' },
     h('div', { class: 'toolbar' }, lengthSelect(c),
       h('label', { class: 'field' }, 'Velocity', velocity),
       h('button', { class: 'btn', onclick: transform((n) => { const g = app.snap || 0.25; n.s = Math.min(c.pattern - g, Math.round(n.s / g) * g); }) }, 'Quantize'),
-      h('button', { class: 'btn', onclick: transform((n) => { n.p = clamp(n.p + 12, LOW, HIGH); }) }, 'Octave up'),
-      h('button', { class: 'btn', onclick: transform((n) => { n.p = clamp(n.p - 12, LOW, HIGH); }) }, 'Octave down'),
+      h('button', { class: 'btn', onclick: octave(12) }, 'Octave up'),
+      h('button', { class: 'btn', onclick: octave(-12) }, 'Octave down'),
       ...clipActions()),
     scroller,
-    h('p', { class: 'hint' }, `Tap to add a note, drag to move it, drag its right end to resize. Double-tap or right-click removes it. Sound: ${PRESETS[t.sound]?.name}.`));
+    h('p', { class: 'hint' }, `Tap to add a note, drag to move it, drag its right end to resize. Double-tap ${matchMedia('(pointer: coarse)').matches ? '' : 'or right-click '}removes it. Sound: ${PRESETS[t.sound]?.name}.`));
 }
 
 // Removes the selected piano roll note, if any. Used by the Delete key.
@@ -353,15 +365,18 @@ function audioEditor(t, c) {
     h('div', { class: 'toolbar' },
       h('button', {
         class: 'btn', disabled: !buf, onclick: () => {
+          // Only the part this clip plays counts, not what was trimmed away.
+          const from = Math.round(c.offset * buf.sampleRate);
+          const to = from + Math.round(c.dur * buf.sampleRate);
           let peak = 0;
-          for (let ch = 0; ch < buf.numberOfChannels; ch++) for (const v of buf.getChannelData(ch)) peak = Math.max(peak, Math.abs(v));
+          for (let ch = 0; ch < buf.numberOfChannels; ch++) for (const v of buf.getChannelData(ch).subarray(from, to)) peak = Math.max(peak, Math.abs(v));
           if (peak > 0) edit(() => { c.gain = Math.min(3, 0.95 / peak); }, { audio: true });
         }
       }, 'Normalize'),
       h('button', {
         class: 'btn', disabled: !buf, onclick: async () => {
           const id = await replace((from, to) => { to.set(from); to.reverse(); });
-          edit(() => { delete c.originalAudioId; c.audioId = id; c.offset = Math.max(0, buf.duration - c.offset - c.dur); }, { audio: true });
+          edit(() => { delete c.originalAudioId; delete c.takes; delete c.comp; c.audioId = id; c.offset = Math.max(0, buf.duration - c.offset - c.dur); }, { audio: true });
         }
       }, 'Reverse'),
       h('button', { class: 'btn', disabled: !buf, id: 'denoise', onclick: change('Reducing noise…', (b) => cleanNoise(b)) }, 'Denoise'),

@@ -1,5 +1,30 @@
 # Changelog
 
+## 1.4.2
+
+Phone:
+
+- Held sideways, an open panel now takes the whole space, with slimmer bars; this includes wide phones, which used to get the desktop layout
+- Track names on the timeline, names under the header icons, larger switches and buttons
+- The note editor's toolbar wraps, the settings choices fit, and the octave is spelled out
+
+Fixed:
+
+- Normalize measured the whole recording instead of the trimmed part
+- A new song made while a 3/4 song was open started with a 3-beat clip
+- The looper dropped notes outside 4/4
+- Deleting a song left its recordings in browser storage
+- The piano roll could not show notes outside C1 to C7, and did not shade notes outside the song key
+- The tempo box could show a tempo the song was not using
+- MIDI files without a tempo were reported as "0 bpm"
+- The two swing sliders had different ranges
+- Splitting or trimming could leave a fade longer than its clip
+- Snap "Bar" went blank after changing the beats per bar
+- Reverse kept the old takes, which could bring the unreversed audio back
+- The Play button could show the wrong state, and a pending Play could start underneath another screen
+- A pad recording kept the microphone open after leaving the pads
+- Enter did not save an effects preset
+
 ## 1.4.1
 
 - Fixed: after Undo or deleting a clip during smooth playback, the removed audio kept playing until the song was rendered again. It now stops at once.

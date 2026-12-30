@@ -144,7 +144,7 @@ export async function pitchEditor(clip) {
   async function play(buffer, start, seconds, button) {
     stop();
     engine.wake();
-    engine.pause();
+    engine.quiet();
     source = engine.ctx.createBufferSource();
     source.buffer = buffer;
     source.connect(engine.ctx.destination);

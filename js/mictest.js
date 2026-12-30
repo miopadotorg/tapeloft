@@ -26,7 +26,7 @@ export function micTest() {
   start.addEventListener('click', async () => {
     await hooks.stop();
     engine.wake();
-    engine.pause();
+    engine.quiet();
     stop();
     start.disabled = true;
     play.disabled = true;

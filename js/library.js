@@ -72,7 +72,7 @@ function results() {
   const tab = app.sideTab;
   if (tab === 'instruments') {
     const item = (label, sub, ic, fn, id) => h('button', { class: 'inst', 'data-inst': id, onclick: fn }, icon(ic, 20), h('span', {}, label), h('small', {}, sub));
-    const add = (type, sound, name) => () => { addInstrument(type, sound, name); if (matchMedia('(max-width: 820px)').matches) app.side = false; refresh(); };
+    const add = (type, sound, name) => () => { addInstrument(type, sound, name); if (isPhone.matches) app.side = false; refresh(); };
     return [
       item('Voice / audio', 'Microphone or file', 'mic', add('audio'), 'audio'),
       item('Sampler', '16 pads', 'sampler', add('sampler'), 'sampler'),

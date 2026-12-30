@@ -90,6 +90,13 @@ export function songEnd(project) {
   return end;
 }
 
+// A fade is at most half the clip, like the sliders allow.
+export function fitFades(clip) {
+  const most = Math.min(8, clip.dur / 2);
+  if (clip.fadeIn > most) clip.fadeIn = most;
+  if (clip.fadeOut > most) clip.fadeOut = most;
+}
+
 // Split a clip at an absolute beat. Returns the two halves, or null if the beat is outside it.
 export function splitClip(clip, at, bpm) {
   const rel = at - clip.start;
@@ -102,6 +109,8 @@ export function splitClip(clip, at, bpm) {
     const sec = (rel * 60) / bpm;
     a.dur = sec; a.fadeOut = 0;
     b.offset += sec; b.dur -= sec; b.fadeIn = 0;
+    fitFades(a);
+    fitFades(b);
   } else {
     a.length = rel;
     b.length -= rel;

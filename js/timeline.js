@@ -8,7 +8,9 @@ import { icon, TYPE_ICON } from './icons.js';
 import { addTrackDialog } from './screens.js';
 import { addLoop, findLoop } from './library.js';
 
-export const isPhone = matchMedia('(max-width: 820px)');
+// The same queries as in style.css. A phone held sideways is wide but still a phone.
+export const isPhone = matchMedia('(max-width: 820px), (max-height: 500px) and (pointer: coarse)');
+export const isShort = matchMedia('(max-height: 500px) and (max-width: 820px), (max-height: 500px) and (pointer: coarse)');
 
 let lastTap = { time: 0, x: 0, y: 0 };
 let clipboard = null;
@@ -160,7 +162,10 @@ function startClipDrag(e, t, c) {
       }
     }
     render();
-  }, () => end({ audio: true, render: moved }));
+  }, () => {
+    if (c.type === 'audio' && mode !== 'move' && moved) { fitFades(c); render(); }
+    end({ audio: true, render: moved });
+  });
 }
 
 function laneDown(e, t) {
@@ -271,6 +276,8 @@ export function splitAtPlayhead() {
   edit(() => { t.clips.splice(t.clips.indexOf(c), 1, ...parts); app.clipId = parts[1].id; }, { audio: true });
   return true;
 }
+
+export const copiedClip = () => clipboard;
 
 export function copyClip() {
   if (clip()) clipboard = { type: track().type, clip: structuredClone(clip()) };

@@ -6,7 +6,7 @@ import { uid } from './model.js';
 import { h, toast } from './dom.js';
 import { icon } from './icons.js';
 import { openMic } from './recorder.js';
-import { drawWave, isPhone } from './timeline.js';
+import { drawWave, isPhone, isShort } from './timeline.js';
 
 const held = new Map();
 export const recording = { notes: null, open: new Map() };
@@ -160,6 +160,26 @@ function soundPicker(t) {
     .filter((list) => list.children.length)));
 }
 
+async function finishSampling() {
+  if (!sampling) return;
+  const { mic, from, pad, trackId } = sampling;
+  sampling = null;
+  const buffer = mic.finish(from);
+  const t = app.project.tracks.find((x) => x.id === trackId);
+  if (!buffer || !t) {
+    toast('Nothing was recorded.');
+    return refresh();
+  }
+  const audioId = uid();
+  await storeAudio(audioId, buffer);
+  selectedPad = pad;
+  edit(() => { t.pads[pad] = { audioId, name: 'Recording' }; }, { audio: true });
+}
+
+export function watchSampling() {
+  if (sampling && (app.panel !== 'source' || app.trackId !== sampling.trackId)) queueMicrotask(finishSampling);
+}
+
 // Pad 1 sits bottom left, pad 16 top right.
 const PAD_COLORS = ['#1493ff', '#1493ff', '#1493ff', '#1493ff', '#ff9d14', '#ff9d14', '#14d39a', '#14d39a', '#ff9d14', '#14d39a', '#14d39a', '#8f1bff', '#8f1bff', '#8f1bff', '#8f1bff', '#8f1bff'];
 
@@ -185,20 +205,12 @@ function samplerPads(t) {
   });
   const sampleButton = h('button', {
     class: 'pill', id: 'pad-record', onclick: async () => {
-      if (sampling) {
-        const { mic, from, pad } = sampling;
-        sampling = null;
-        const buffer = mic.finish(from);
-        selectedPad = pad;
-        if (buffer) await assign(buffer, 'Recording');
-        else { toast('Nothing was recorded.'); refresh(); }
-        return;
-      }
+      if (sampling) return finishSampling();
       try {
         engine.wake();
         await flushSave();
         const mic = await openMic(engine.ctx);
-        sampling = { mic, from: engine.ctx.currentTime, pad: selectedPad };
+        sampling = { mic, from: engine.ctx.currentTime, pad: selectedPad, trackId: t.id };
         sampleButton.textContent = 'Stop recording';
         sampleButton.classList.add('rec');
       } catch (err) {
@@ -252,7 +264,7 @@ export function sourcePanel(t) {
   return h('div', { class: 'pane instrument' }, soundPicker(t),
     h('div', { class: 'octave' },
       h('button', { class: 'cbtn', 'aria-label': 'Octave down', onclick: shift(-1) }, icon('left', 18)),
-      h('span', {}, `Oct ${octave}`),
+      h('span', {}, `Octave ${octave}`),
       h('button', { class: 'cbtn', 'aria-label': 'Octave up', onclick: shift(1) }, icon('right', 18))),
-    ...(isPhone.matches ? [piano(base + 12, 13, false), piano(base, 13, false)] : [piano(base, 25, true)]));
+    ...(isPhone.matches && !isShort.matches ? [piano(base + 12, 13, false), piano(base, 13, false)] : [piano(base, 25, !isPhone.matches)]));
 }

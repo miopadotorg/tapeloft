@@ -26,7 +26,7 @@ function player() {
     if (current === button) return stop();
     stop();
     engine.wake();
-    engine.pause();
+    engine.quiet();
     const mine = token;
     current = button;
     button.replaceChildren('…');

@@ -13,7 +13,7 @@ import { $, h, knob, slider, menu, modal, toast } from './dom.js';
 import { icon, TYPE_ICON } from './icons.js';
 import { isPhone, openPanel, trackMenu } from './timeline.js';
 import { clipPanel } from './editors.js';
-import { sourcePanel, midiPanel } from './instruments.js';
+import { sourcePanel, midiPanel, watchSampling } from './instruments.js';
 import { cleanNoise } from './pitch.js';
 import { audioToChords } from './ai/chords.js';
 
@@ -37,6 +37,7 @@ function applyPreset(t, name) {
 function savePreset(t) {
   if (!t.rack.length) return toast('Add an effect first, then save it as a preset.');
   const name = h('input', { id: 'preset-name', class: 'field-input', maxlength: 24, value: `${t.name} sound`, 'aria-label': 'Preset name' });
+  name.addEventListener('keydown', (e) => { if (e.key === 'Enter') name.nextElementSibling.click(); });
   const close = modal('Save effects preset', name, h('button', {
     class: 'pill white', onclick: () => {
       const label = name.value.trim();
@@ -416,6 +417,7 @@ let panelKey = '';
 const SCROLLS = '.pane, .scroller, .rack, .mixer';
 
 export function renderPanel() {
+  watchSampling();
   const root = $('#panel');
   const phone = isPhone.matches;
   root.hidden = !app.panel;

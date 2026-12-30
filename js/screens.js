@@ -1,13 +1,13 @@
 // Dialogs and full screens: new track, key, songs, export, help, tuner, metronome, looper and mastering.
 import { VERSION } from './version.js';
 import { NOTE_NAMES, newNoteClip, newProject, newTrack, uid, clamp, keyName } from './model.js';
-import { app, engine, buffers, edit, begin, end, track, refresh, openProject, demoProject, flushSave, setTempo } from './app.js';
+import { app, engine, buffers, edit, begin, end, track, refresh, openProject, demoProject, flushSave, setTempo, deleteSong } from './app.js';
 import * as storage from './storage.js';
 import { renderMix, createMaster, limiterNode, MASTER_PRESETS, BUFFERS, bufferSetting, PLAYBACK, playbackSetting } from './engine.js';
 import { encodeWav, encodeMp3, zipOne, projectFile, saveFile, isHosted } from './files.js';
 import { $, h, modal, slider } from './dom.js';
 import { icon } from './icons.js';
-import { openPanel, drawWave } from './timeline.js';
+import { openPanel, drawWave, copiedClip } from './timeline.js';
 import { detectPitch, hzToMidi } from './pitch.js';
 import { analyseTone } from './dsp.js';
 import { addInstrument } from './library.js';
@@ -98,7 +98,7 @@ export async function songsDialog(beforeOpen) {
         class: 'pill white', id: 'new-song', onclick: () => {
           const p = newProject();
           p.tracks.push(newTrack('drum', p));
-          p.tracks[0].clips.push(newNoteClip(0, 1));
+          p.tracks[0].clips.push(newNoteClip(0, 1, [], { length: p.sig, pattern: p.sig }));
           open(p);
         }
       }, 'New song'),
@@ -116,7 +116,7 @@ export async function songsDialog(beforeOpen) {
           class: 'pill', onclick: async (e) => {
             if (!armed) { armed = true; e.currentTarget.textContent = 'Confirm delete'; return; }
             const item = e.currentTarget.closest('.song');
-            await storage.remove('projects', rec.id);
+            await deleteSong(rec.data, copiedClip());
             item.remove();
           }
         }, 'Delete'));
@@ -129,16 +129,21 @@ export function settingsDialog() {
   const toggle = (label, id, on, fn) => h('label', { class: 'check' }, h('input', { type: 'checkbox', id, checked: on, onchange: fn }), label);
   screen('', 'Settings', null,
     h('div', { class: 'fields' },
-      h('label', {}, h('span', {}, 'Tempo (bpm)'), h('input', { type: 'number', class: 'field-input', min: 40, max: 240, value: p.bpm, onchange: (e) => setTempo(Number(e.target.value)) })),
+      h('label', {}, h('span', {}, 'Tempo (bpm)'), h('input', { type: 'number', class: 'field-input', min: 40, max: 240, value: p.bpm, onchange: (e) => { setTempo(Number(e.target.value)); e.target.value = app.project.bpm; } })),
       h('label', {}, h('span', {}, 'Beats per bar'), h('select', {
-        id: 'set-sig', value: p.sig, onchange: (e) => edit(() => { p.sig = Number(e.target.value); }, { audio: true })
+        id: 'set-sig', value: p.sig, onchange: (e) => {
+          edit(() => { p.sig = Number(e.target.value); }, { audio: true });
+          const snapBox = $('#snap');
+          snapBox.lastElementChild.value = p.sig;
+          snapBox.value = app.snap;
+        }
       }, ...[2, 3, 4, 5, 6, 7].map((n) => h('option', { value: n }, `${n} / 4`)))),
       h('label', {}, h('span', {}, 'Snap'), h('select', { id: 'snap', value: app.snap, onchange: (e) => { app.snap = Number(e.target.value); refresh(); } },
         ...[[0, 'Off'], [0.25, '1/16'], [0.5, '1/8'], [1, 'Beat'], [p.sig, 'Bar']].map(([v, l]) => h('option', { value: v }, l))))),
     toggle('Metronome', 'set-metronome', p.metronome, () => edit(() => { p.metronome = !p.metronome; })),
     toggle('Count in before recording', 'set-countin', p.countIn, () => edit(() => { p.countIn = !p.countIn; })),
     toggle('Show automation on the timeline', 'set-automation', app.automation, () => { app.automation = !app.automation; refresh(); }),
-    slider('Swing', { id: 'swing', min: 0, max: 0.6, step: 0.05, value: p.swing, format: (v) => `${Math.round(v * 100)}%`, onstart: begin, oninput: (v) => { p.swing = v; }, onend: () => end({ audio: true, render: false }) }),
+    slider('Swing', { id: 'swing', min: 0, max: 1, step: 0.05, value: p.swing, format: (v) => `${Math.round(v * 100)}%`, onstart: begin, oninput: (v) => { p.swing = v; }, onend: () => end({ audio: true, render: false }) }),
     slider('Recording delay fix', {
       id: 'rec-offset', min: -100, max: 300, step: 5, value: offset, format: (v) => `${v} ms`,
       oninput: (v) => { offset = v; try { localStorage.setItem('tapeloft.offset', v); } catch { /* storage blocked */ } }
@@ -159,7 +164,7 @@ export function settingsDialog() {
         engine.rebuild();
       }
     }, ...Object.entries(BUFFERS).map(([id, b]) => h('option', { value: id }, b.name))))),
-    h('p', { class: 'meta' }, 'If playback crackles or stutters, choose the large buffer.'),
+    h('p', { class: 'meta' }, 'If playback crackles or stutters, choose the large buffer. The small one makes keys and pads answer quickest.'),
     h('div', { class: 'toolbar' }, h('button', { class: 'pill', onclick: keyDialog }, `Key: ${keyName(p.key)}`),
       h('button', { class: 'pill', id: 'mic-test', onclick: lazy('./mictest.js', 'micTest') }, 'Test microphone'),
       h('button', { class: 'pill', onclick: helpDialog }, 'Help'),
@@ -345,7 +350,7 @@ export async function masteringScreen() {
     cancelAnimationFrame(raf);
   };
   screen('full', 'Mastering', () => stop(), body);
-  engine.pause();
+  engine.quiet();
   try {
     raw = await renderMix({ ...project, master: { preset: 'off', intensity: 0.5, gain: 0, vol: 1 } }, buffers);
   } catch (err) {

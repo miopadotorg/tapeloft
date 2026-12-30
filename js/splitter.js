@@ -152,7 +152,7 @@ export function splitterScreen() {
 
   function show() {
     engine.wake();
-    engine.pause();
+    engine.quiet();
     gains.forEach((g) => g.disconnect());
     gains = STEMS.map(() => { const g = engine.ctx.createGain(); g.connect(engine.ctx.destination); return g; });
     applyLevels();

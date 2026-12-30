@@ -27,12 +27,15 @@ function tick() {
   while (origin + nextBar * bar < ctx.currentTime + (document.hidden ? 1.5 : 0.15)) {
     const at = origin + nextBar * bar;
     for (const [column, loop] of active) {
-      const from = (nextBar % loop.bars) * 4;
+      // Loops are written in bars of four beats; the song's bar may be shorter or longer.
+      const length = loop.bars * 4;
+      const from = (nextBar * BAR) % length;
       for (const n of loop.notes) {
-        if (n.s < from || n.s >= from + BAR) continue;
-        const t = at + ((n.s - from) * 60) / app.project.bpm;
-        if (loop.type === 'drum') drum(ctx, outputs[column], loop.sound, n.p, t, n.v);
-        else voice(ctx, outputs[column], loop.sound, n.p, t, n.v).release(t + (n.d * 60) / app.project.bpm);
+        for (let beat = (n.s - from + length) % length; beat < BAR; beat += length) {
+          const t = at + (beat * 60) / app.project.bpm;
+          if (loop.type === 'drum') drum(ctx, outputs[column], loop.sound, n.p, t, n.v);
+          else voice(ctx, outputs[column], loop.sound, n.p, t, n.v).release(t + (n.d * 60) / app.project.bpm);
+        }
       }
     }
     nextBar++;
@@ -58,7 +61,7 @@ function toggle(column, loop, el) {
     return;
   }
   const graph = engine.wake();
-  engine.pause();
+  engine.quiet();
   outputs[column]?.disconnect();
   outputs[column] = engine.ctx.createGain();
   outputs[column].connect(graph.sum);

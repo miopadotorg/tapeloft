@@ -1,5 +1,5 @@
 // Shared application state: the open project, selection and undo history.
-import { newProject, newTrack, newNoteClip, clamp, setBar, upgrade } from './model.js';
+import { BAR, newProject, newTrack, newNoteClip, clamp, setBar, upgrade } from './model.js';
 import { presetRack } from './effects.js';
 import { ensureKit } from './sampler.js';
 import { loadSounds } from './sampled.js';
@@ -50,9 +50,13 @@ function prepareSounds() {
   });
 }
 
+// Snap "Bar" follows the time signature.
+let snapBar = 4;
 export function refresh() {
   prepareSounds();
   setBar(app.project.sig);
+  if (app.snap === snapBar) app.snap = BAR;
+  snapBar = BAR;
   app.listeners.forEach((fn) => fn());
 }
 
@@ -139,9 +143,23 @@ export async function storeAudio(id, buffer) {
   }
 }
 
+const audioIdsIn = (project) => project.tracks.flatMap((t) => [...t.clips.filter((c) => c.type === 'audio'), ...(t.pads || [])]
+  .flatMap((c) => [c.audioId, c.originalAudioId, c.pitch?.from, c.pitch?.to, ...(c.takes || [])].filter(Boolean)));
+
+// Delete a saved song, and its recordings unless another song, an undo step or a copied clip still uses them.
+export async function deleteSong(project, alsoKeep) {
+  await storage.remove('projects', project.id);
+  const others = (await storage.all('projects')).map((rec) => rec.data);
+  const inUse = JSON.stringify([others, app.project, app.undoStack, app.redoStack, alsoKeep]);
+  for (const id of new Set(audioIdsIn(project))) {
+    if (id.startsWith('kit-') || inUse.includes(`"${id}"`)) continue;
+    buffers.delete(id);
+    await storage.remove('audio', id);
+  }
+}
+
 async function loadAudio(project) {
-  const ids = project.tracks.flatMap((t) => [...t.clips.filter((c) => c.type === 'audio'), ...(t.pads || [])]
-    .flatMap((c) => [c.audioId, c.originalAudioId, c.pitch?.from, ...(c.takes || [])].filter(Boolean)));
+  const ids = audioIdsIn(project);
   for (const id of ids) {
     if (buffers.has(id)) continue;
     const rec = await storage.get('audio', id);

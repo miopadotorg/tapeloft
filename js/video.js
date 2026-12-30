@@ -123,7 +123,7 @@ async function compose(onProgress, signal) {
     else video.loop = true;
   }
   engine.wake();
-  engine.pause();
+  engine.quiet();
   const ctx = engine.ctx;
   const out = ctx.createMediaStreamDestination();
   // Turn both down together if the song and your own sound would be too loud added up.
@@ -270,7 +270,7 @@ export async function videoScreen() {
       start.disabled = true;
       status.textContent = 'Preparing the song…';
       engine.wake();
-      engine.pause();
+      engine.quiet();
       const mix = await renderMix(app.project, buffers);
       for (let n = 3; n > 0; n--) {
         if (!camera) return;
