@@ -15,6 +15,7 @@ import { isPhone, openPanel, trackMenu } from './timeline.js';
 import { clipPanel } from './editors.js';
 import { sourcePanel, midiPanel } from './instruments.js';
 import { cleanNoise } from './pitch.js';
+import { audioToChords } from './ai/chords.js';
 
 const percent = (v) => `${Math.round(v * 100)}%`;
 const panText = (v) => (Math.abs(v) < 0.02 ? 'C' : `${v < 0 ? 'L' : 'R'} ${Math.round(Math.abs(v) * 100)}`);
@@ -180,6 +181,11 @@ function effectsPanel(t) {
 let style = 'classic';
 let changer = 'deep';
 let cleaning = 0.8;
+let notesKind = 'chords';
+const NOTE_KINDS = {
+  chords: { name: 'Chords', text: 'Several notes at once: piano, guitar, a full part' },
+  melody: { name: 'One voice', text: 'A single sung or played line, such as humming' }
+};
 const wanted = new Set(['third-up', 'fifth-up']);
 let note = '';
 
@@ -223,6 +229,13 @@ function tunePanel(t) {
         })
       }, 'Apply AutoPitch')),
     h('section', { class: 'card' },
+      h('h3', {}, 'Pitch editor'),
+      h('p', { class: 'meta' }, 'Shows every note of a single voice. Drag each one to the pitch you want.'),
+      h('button', {
+        class: 'pill white', id: 'pitch-open', disabled: !buf,
+        onclick: async () => (await import('./pitch-editor.js')).pitchEditor(c)
+      }, 'Edit note by note')),
+    h('section', { class: 'card' },
       h('h3', {}, 'Voice changer'),
       picks(VOICES, changer, (id) => { changer = id; }),
       h('button', { class: 'pill white', id: 'voice-apply', disabled: !buf, onclick: process((input) => VOICES[changer].run(buffers.get(c.originalAudioId) || input)) }, 'Change voice')),
@@ -240,8 +253,9 @@ function tunePanel(t) {
       h('button', { class: 'pill white', id: 'harmony-apply', disabled: !buf, onclick: process((input) => addHarmonies(t, c, input, status)) }, 'Create harmony tracks')),
     h('section', { class: 'card' },
       h('h3', {}, 'Audio to MIDI'),
-      h('p', { class: 'meta' }, 'Turns a sung or played line into notes on an instrument track. One note at a time; chords are not detected.'),
-      h('button', { class: 'pill white', id: 'midi-apply', disabled: !buf, onclick: process((input) => toNotes(c, input)) }, 'Convert to notes')),
+      h('p', { class: 'meta' }, 'Turns a recording into notes on an instrument track. Chords finds several notes at once; One voice suits singing and humming.'),
+      picks(NOTE_KINDS, notesKind, (id) => { notesKind = id; }),
+      h('button', { class: 'pill white', id: 'midi-apply', disabled: !buf, onclick: process((input) => toNotes(c, input, status)) }, 'Convert to notes')),
     h('section', { class: 'card' },
       h('h3', {}, 'Voice cleaner'),
       h('p', { class: 'meta' }, 'Cuts low rumble and turns down the noise between phrases.'),
@@ -250,7 +264,7 @@ function tunePanel(t) {
     h('div', { class: 'tune-foot' },
       h('span', { class: 'meta' }, c.name),
       c.originalAudioId && h('button', {
-        class: 'pill', id: 'tune-revert', onclick: () => edit(() => { c.audioId = c.originalAudioId; delete c.originalAudioId; }, { audio: true })
+        class: 'pill', id: 'tune-revert', onclick: () => edit(() => { c.audioId = c.originalAudioId; delete c.originalAudioId; delete c.pitch; }, { audio: true })
       }, 'Restore original'),
       status));
 }
@@ -295,8 +309,11 @@ async function addHarmonies(t, c, input, status) {
   return true;
 }
 
-async function toNotes(c, input) {
-  const notes = await audioToNotes(clipSound(c, input), app.project.bpm);
+async function toNotes(c, input, status) {
+  const sound = clipSound(c, input);
+  const notes = notesKind === 'melody'
+    ? await audioToNotes(sound, app.project.bpm)
+    : await audioToChords(sound, app.project.bpm, (done) => { status.textContent = `Finding the notes… ${Math.round(done * 100)}%`; });
   if (!notes.length) return null;
   const start = Math.floor(c.start / BAR) * BAR;
   const shifted = notes.map((n) => ({ ...n, s: n.s + c.start - start }));

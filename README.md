@@ -1,6 +1,6 @@
 # Tapeloft
 
-Version 1.1.1. See [CHANGELOG.md](CHANGELOG.md).
+Version 1.2. See [CHANGELOG.md](CHANGELOG.md).
 
 A multitrack music studio that runs in the browser: an original alternative to online studios such as BandLab. It is a static site with no build step and no server code.
 
@@ -31,12 +31,12 @@ Open the hosted address, then **Settings > Test microphone**. It records four se
 - **Instruments:** 128 recorded instruments (General MIDI), 57 synths and 11 drum kits, a 16-pad sampler, a drum step grid with patterns A to H and swing, a piano roll, computer keyboard and MIDI
 - **Recording:** microphone takes; with the loop on, every pass is kept and you pick the best bar from each
 - **Audio tools:** gain, normalize, reverse, transpose, time stretch, fades and denoise
-- **Voice:** AutoPitch styles, voice changer, harmonizer (as new tracks), voice cleaner, audio to MIDI (one note at a time) and a voice trainer
+- **Voice:** AutoPitch styles, a note-by-note pitch editor (one voice at a time), voice changer, harmonizer (as new tracks), voice cleaner, audio to MIDI (single lines or chords) and a voice trainer
 - **Mixing:** 14 effects including de-esser, noise gate and One Knob; 30 presets and your own; a preset maker that reads a short description; mixer and AutoMix
 - **Mastering:** 10 presets, intensity, three-band EQ, reference matching and A/B
 - **Ideas:** SongStarter and 24 ready-made beats in eight styles, loops, one-shots, a live looper, tuner and metronome
 - **Splitter:** vocals, drums, bass and the rest, by AI model or a quick split, with mute, solo, speed, pitch, loop and download
-- **Publish:** cover art, share, a video of the cover and waveform, and a release package (WAV, 3000 px cover, details) for a distributor
+- **Publish:** cover art, share, a video (of the cover art, or of your own footage from a file or the camera), and a release package (WAV, 3000 px cover, details) for a distributor
 - Export to MP3, WAV or a project file. Import audio, MIDI and project files.
 
 Songs are saved in the browser. Clearing site data deletes them, so export a project file to keep a copy.
@@ -54,6 +54,7 @@ Three tools can use trained models. They run in the browser on your own device; 
 - The splitter is slow without a graphics card. In testing, on a 4-core computer, it took about four times the length of the song. A phone is slower still and may run out of memory.
 - In testing with parts whose true sound was known, the AI splitter left 10 to 18 dB less bleed than the quick split. That was on synthesized parts and one spoken voice, not on commercial songs.
 - The AI SongStarter writes the melody and drum groove. Chords and bass line still come from rules.
+- Audio to MIDI's chord mode uses Basic Pitch, a small model that ships with the app, so there is nothing to download. It can add or miss notes, more so with drums or several instruments at once.
 - The voice tools, AutoMix and mastering are signal processing, not AI.
 
 ### Recorded instruments
@@ -120,6 +121,7 @@ Delivery to streaming services and royalty payments, paid plans, paid promotion,
 
 - Recorded instruments: FluidR3 GM soundfont by Frank Wen, rendered by [midi-js-soundfonts](https://github.com/gleitz/midi-js-soundfonts), [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). See `samples/LICENSE.txt`.
 - AI splitter: [Demucs](https://github.com/facebookresearch/demucs) (MIT), with code from [demucs-web](https://github.com/timcsy/demucs-web) (MIT) in `js/ai/demucs/`, run by [ONNX Runtime](https://onnxruntime.ai) (MIT).
+- Chords from audio: [Basic Pitch](https://github.com/spotify/basic-pitch-ts) and [TensorFlow.js](https://github.com/tensorflow/tfjs) (both Apache 2.0), in `js/ai/basic-pitch/`, rebuilt with `tools/build-basic-pitch.sh`.
 - AI SongStarter: [Magenta](https://github.com/magenta/magenta-js) (Apache 2.0).
 - Describe a sound: [Transformers.js](https://github.com/huggingface/transformers.js) with [paraphrase-multilingual-MiniLM-L12-v2](https://huggingface.co/sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2) (Apache 2.0).
 

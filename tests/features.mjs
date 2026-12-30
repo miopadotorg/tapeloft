@@ -359,10 +359,16 @@ const pack = await download('#publish-package');
 assert.equal(pack.readUInt16LE(pack.length - 22 + 10), 3);
 assert.ok(pack.includes('Main artist: Test Artist'));
 step('release package holds audio, cover and details');
-const video = await download('#publish-video');
+await page.click('#publish-video');
+await page.click('#video-make');
+await page.waitForSelector('#video-result', { timeout: 120000 });
+assert.ok(!/undefined|false|null/.test(await page.textContent('.video-maker')));
+const video = await download('#video-save');
 assert.ok(video.length > 50000);
 if (shots) await writeFile(join(shots, 'video.bin'), video);
 step(`video of the cover and waveform (${(video.length / 1e6).toFixed(1)} MB)`);
+await closeDialog();
+await openTool('publish');
 await page.click('#publish-community');
 await page.waitForSelector('.community .meta');
 assert.match(await page.textContent('.community .meta'), /Supabase/);
@@ -466,6 +472,52 @@ await page.waitForSelector('#mic-details dt', { timeout: 15000 });
 assert.match(await page.textContent('#mic-status'), /microphone works|quiet|loud|silence/);
 await closeDialog();
 step('version, credits and the microphone test');
+
+// Chords: render a known progression and read the notes back from the sound.
+const chords = await evaluate(async () => {
+  const { app } = await import('/js/app.js');
+  const { renderMix } = await import('/js/engine.js');
+  const { newTrack, newNoteClip } = await import('/js/model.js');
+  const { audioToChords } = await import('/js/ai/chords.js');
+  const song = structuredClone(app.project);
+  song.tracks = [newTrack('synth', song, { sound: 'piano' })];
+  song.loop.on = false;
+  const notes = [[60, 64, 67], [57, 60, 64]].flatMap((c, i) => c.map((p) => ({ p, s: i * 2, d: 1.8, v: 0.8 })));
+  song.tracks[0].clips.push(newNoteClip(0, 1, notes));
+  const found = await audioToChords(await renderMix(song, new Map()), song.bpm);
+  return {
+    hit: notes.filter((n) => found.some((f) => f.p === n.p && Math.abs(f.s - n.s) < 0.5)).length,
+    extra: found.filter((f) => !notes.some((n) => n.p === f.p && f.s > n.s - 0.5 && f.s < n.s + n.d)).length
+  };
+});
+assert.equal(chords.hit, 6, `chords ${JSON.stringify(chords)}`);
+assert.ok(chords.extra <= 2, `chords ${JSON.stringify(chords)}`);
+step('audio to notes hears chords');
+
+// Pitch editor: move one of two sung notes, and leave the other exactly as it was.
+const pitch = await evaluate(async () => {
+  const { findNotes, applyNotes } = await import('/js/pitch-notes.js');
+  const rate = 48000;
+  const take = new AudioBuffer({ length: rate * 2, numberOfChannels: 1, sampleRate: rate });
+  const data = take.getChannelData(0);
+  for (const [midi, at] of [[57, 0], [60, 1]]) {
+    for (let i = 0; i < rate * 0.8; i++) {
+      const phase = (i * 440 * 2 ** ((midi - 69) / 12)) / rate;
+      let v = 0;
+      for (let k = 1; k <= 6; k++) v += Math.sin(2 * Math.PI * k * phase) / k;
+      data[at * rate + i] = v * 0.25 * Math.min(1, i / 400, (rate * 0.8 - i) / 400);
+    }
+  }
+  const { notes } = await findNotes(take);
+  notes[1].shift = 2;
+  const out = await applyNotes(take, notes);
+  const after = (await findNotes(out)).notes;
+  let moved = 0;
+  for (let i = 0; i < rate * 0.85; i++) moved = Math.max(moved, Math.abs(out.getChannelData(0)[i] - data[i]));
+  return { before: notes.map((n) => Math.round(n.median)), after: after.map((n) => Math.round(n.median)), moved };
+});
+assert.deepEqual(pitch, { before: [57, 60], after: [57, 62], moved: 0 });
+step('pitch editor moves one note and leaves the rest');
 
 // Smooth playback plays one rendered recording, and takes up an edit without stopping.
 const playback = () => evaluate(async () => {

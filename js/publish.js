@@ -1,4 +1,4 @@
-// Publish: cover art, song details, a release package for a distributor, a video, and sharing.
+// Publish: cover art, song details, a release package for a distributor, and sharing.
 import { app, engine, buffers, edit, scheduleSave } from './app.js';
 import { renderMix } from './engine.js';
 import { encodeWav, encodeMp3, zipFiles, saveFile, isHosted } from './files.js';
@@ -81,74 +81,11 @@ async function releasePackage() {
   ]);
 }
 
-// Record the cover with a moving waveform while the song plays through once.
-async function videoFile(onProgress, signal) {
-  if (!window.MediaRecorder) throw new Error('This browser cannot record video.');
-  const type = ['video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm', 'video/mp4']
-    .find((t) => MediaRecorder.isTypeSupported(t));
-  if (!type) throw new Error('This browser cannot record video.');
-  const mix = await renderMix(app.project, buffers);
-  const size = 720;
-  const cover = await coverCanvas(size);
-  const canvas = h('canvas', { width: size, height: size });
-  const g = canvas.getContext('2d');
-  const bars = 90;
-  const data = mix.getChannelData(0);
-  const step = Math.floor(data.length / bars);
-  const peaks = Array.from({ length: bars }, (_, i) => {
-    let peak = 0;
-    for (let j = i * step; j < (i + 1) * step; j += 16) peak = Math.max(peak, Math.abs(data[j]));
-    return peak;
-  });
-  const paint = (done) => {
-    g.drawImage(cover, 0, 0);
-    g.fillStyle = 'rgb(0 0 0 / .55)';
-    g.fillRect(0, size - 130, size, 130);
-    peaks.forEach((peak, i) => {
-      g.fillStyle = i / bars < done ? '#fff' : 'rgb(255 255 255 / .3)';
-      const height = 6 + peak * 90;
-      g.fillRect(24 + i * ((size - 48) / bars), size - 65 - height / 2, 5, height);
-    });
-  };
-  engine.wake();
-  engine.pause();
-  const ctx = engine.ctx;
-  const out = ctx.createMediaStreamDestination();
-  const source = ctx.createBufferSource();
-  source.buffer = mix;
-  source.connect(out);
-  paint(0);
-  const stream = new MediaStream([...canvas.captureStream(30).getVideoTracks(), ...out.stream.getAudioTracks()]);
-  const recorder = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: 2_000_000 });
-  const chunks = [];
-  recorder.ondataavailable = (e) => e.data.size && chunks.push(e.data);
-  const stopped = new Promise((r) => { recorder.onstop = r; });
-  recorder.start(500);
-  const began = ctx.currentTime;
-  source.start();
-  await new Promise((resolve) => {
-    // A timer, so it keeps going if the tab is in the background.
-    const timer = setInterval(() => {
-      const done = (ctx.currentTime - began) / mix.duration;
-      paint(done);
-      onProgress(Math.min(1, done));
-      if (done >= 1 || signal.cancelled) { clearInterval(timer); resolve(); }
-    }, 33);
-  });
-  source.stop();
-  recorder.stop();
-  await stopped;
-  stream.getTracks().forEach((t) => t.stop());
-  if (signal.cancelled) return null;
-  return { blob: new Blob(chunks, { type: type.split(';')[0] }), ext: type.includes('mp4') ? 'mp4' : 'webm' };
-}
-
 export async function publishScreen() {
   const info = details();
   const status = h('p', { class: 'meta', role: 'status' });
-  const signal = { cancelled: false };
   const body = h('div', { class: 'publish' });
-  screen('wide', 'Publish', () => { signal.cancelled = true; }, body);
+  screen('wide', 'Publish', null, body);
 
   const save = (patch) => { app.project.release = { ...details(), ...patch }; scheduleSave(); };
   const preview = h('div', { class: 'cover' });
@@ -229,13 +166,10 @@ export async function publishScreen() {
           return 'The MP3 was saved. Attach it where you want to post it.';
         })
       }, icon('cloud', 16), 'Share'),
-      h('button', { class: 'pill', id: 'publish-video', onclick: run('Recording the video. It takes as long as the song.', async () => {
-        signal.cancelled = false;
-        const video = await videoFile((p) => { status.textContent = `Recording the video… ${Math.round(p * 100)}%`; }, signal);
-        if (!video) return 'Cancelled.';
-        await saveFile(`${name()}.${video.ext}`, video.blob);
-        return 'Video ready.';
-      }) }, 'Make video'),
+      h('button', { class: 'pill', id: 'publish-video', onclick: async () => {
+        const { videoScreen } = await import('./video.js');
+        videoScreen();
+      } }, 'Make video'),
       h('button', { class: 'pill', id: 'publish-package', onclick: run('Building the release package…', async () => {
         await saveFile(`${name()} release.zip`, await releasePackage());
       }) }, 'Release package'),

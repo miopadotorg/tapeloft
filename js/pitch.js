@@ -63,7 +63,7 @@ export const harmonyShift = (key, steps) => (midi) => {
 };
 
 // Change the pitch of sung audio by re-spacing each pitch period (PSOLA), which keeps the voice's colour.
-// `shift` gives the semitones to add for a detected note; `glide` is how fast it gets there (0 to 1).
+// `shift` gives the semitones to add for a detected note (and the time in seconds); `glide` is how fast it gets there (0 to 1).
 export async function retune(buffer, { shift, glide = 0.5 }) {
   const rate = buffer.sampleRate;
   const length = buffer.length;
@@ -105,7 +105,7 @@ export async function retune(buffer, { shift, glide = 0.5 }) {
     let wanted = 1;
     if (m.f0) {
       const midi = hzToMidi(m.f0);
-      wanted = 2 ** (shift(midi) / 12);
+      wanted = 2 ** (shift(midi, m.at / rate) / 12);
       voicedFrames++;
     }
     // Glide between corrections.

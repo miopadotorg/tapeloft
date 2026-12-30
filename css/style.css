@@ -355,6 +355,36 @@ kbd { font: 600 9px var(--font); opacity: .55; }
 #tabs button:hover { color: var(--text); }
 #tabs button[aria-selected=true], #tabs button[aria-pressed=true] { background: #fff; color: #000; }
 
+/* ---- Video ---- */
+.video-maker { display: flex; flex-direction: column; gap: 10px; align-items: stretch; }
+.video-maker .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.video-maker .check { display: flex; align-items: center; gap: 6px; }
+.video-stage { display: flex; justify-content: center; }
+.video-preview { display: block; max-width: 100%; max-height: 42vh; margin: 0 auto; border-radius: 10px; background: #000; }
+.video-preview.mirror { transform: scaleX(-1); }
+.video-count { min-height: 40px; text-align: center; font-size: 34px; font-weight: 700; }
+
+/* ---- Pitch editor ---- */
+#modal.full.roomy { width: min(1100px, calc(100vw - 24px)); }
+.pitch-edit { display: flex; flex-direction: column; gap: 10px; min-height: 0; }
+.pitch-edit .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.pitch-scroll { flex: none; height: clamp(200px, 38vh, 420px); overflow: auto; border-radius: 10px; background: var(--raised); }
+.pitch-scroll svg { display: block; user-select: none; }
+.pitch-scroll .pe-row { fill: rgb(255 255 255 / .06); }
+.pitch-scroll .pe-row.black { fill: rgb(255 255 255 / .02); }
+.pitch-scroll .pe-row.in-key { fill: rgb(34 211 224 / .12); }
+.pitch-scroll .labels { fill: var(--muted); font-size: 10px; pointer-events: none; }
+.pitch-scroll .item { cursor: ns-resize; outline: none; }
+.pitch-scroll .note { fill: rgb(255 255 255 / .28); touch-action: none; }
+.pitch-scroll .changed .note { fill: rgb(255 106 19 / .75); }
+.pitch-scroll .on .note { stroke: #fff; stroke-width: 2; }
+.pitch-scroll polyline { fill: none; pointer-events: none; }
+.pitch-scroll .sung { stroke: rgb(255 255 255 / .55); stroke-width: 1; }
+.pitch-scroll .fixed { stroke: #fff; stroke-width: 1.8; }
+.pitch-scroll .playhead { stroke: #fff; stroke-width: 1.5; }
+.pitch-flat { display: flex; align-items: center; gap: 10px; }
+.pitch-flat input { flex: 1; max-width: 320px; }
+
 /* ---- Menus, toast, dialogs ---- */
 .menu { position: fixed; z-index: 60; display: flex; flex-direction: column; min-width: 170px; max-height: 70vh; overflow: auto; margin: 0; padding: 5px; border-radius: 12px; background: #24272c; border: 1px solid var(--line-2); box-shadow: 0 10px 30px rgb(0 0 0 / .6); }
 .menu button { display: flex; justify-content: space-between; gap: 16px; flex: none; padding: 7px 10px; border-radius: 7px; text-align: left; white-space: nowrap; font-weight: 500; }

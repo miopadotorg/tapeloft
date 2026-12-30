@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2
+
+- Pitch editor: see each sung note, drag it to another pitch, move it by cents, snap to the key or even out its wobble
+- Audio to MIDI hears chords, using Basic Pitch (ships with the app)
+- Video: use your own footage from a file or the camera, with the song under it; square, tall or wide
+
 ## 1.1.1
 
 - Smooth playback, on by default: the song is rendered first and played as one recording, so a slow device cannot stutter. **Settings > Playback** switches back to live.

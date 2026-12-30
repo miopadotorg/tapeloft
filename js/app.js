@@ -141,7 +141,7 @@ export async function storeAudio(id, buffer) {
 
 async function loadAudio(project) {
   const ids = project.tracks.flatMap((t) => [...t.clips.filter((c) => c.type === 'audio'), ...(t.pads || [])]
-    .flatMap((c) => [c.audioId, c.originalAudioId, ...(c.takes || [])].filter(Boolean)));
+    .flatMap((c) => [c.audioId, c.originalAudioId, c.pitch?.from, ...(c.takes || [])].filter(Boolean)));
   for (const id of ids) {
     if (buffers.has(id)) continue;
     const rec = await storage.get('audio', id);
