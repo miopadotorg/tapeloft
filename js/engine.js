@@ -1,4 +1,5 @@
 // Audio graph, transport scheduler and offline rendering.
+import { loadSounds } from './sampled.js';
 import { BAR, clipBeats, noteEvents, songEnd } from './model.js';
 import { voice, drum, sample, fadeOut as fadeNow } from './sound.js';
 import { createEffect } from './effects.js';
@@ -464,6 +465,7 @@ export async function renderMix(project, buffers) {
   const spb = 60 / project.bpm;
   const end = songEnd(project);
   if (!end) throw new Error('This song has no clips yet. Add a clip, then export.');
+  await loadSounds(project);
   const rate = 44100;
   const ctx = new OfflineAudioContext(2, Math.ceil((end * spb + 2.5) * rate), rate);
   const graph = buildGraph(ctx);

@@ -1,6 +1,7 @@
 // Playing: on-screen keys and pads, computer keyboard, MIDI, and the Source panel.
 import { app, engine, buffers, edit, track, refresh, storeAudio, flushSave } from './app.js';
 import { PRESETS, KITS, DRUM_LANES } from './sound.js';
+import { loadRecorded, offered } from './sampled.js';
 import { uid } from './model.js';
 import { h, toast } from './dom.js';
 import { icon } from './icons.js';
@@ -142,6 +143,23 @@ const chips = (t, sounds) => h('div', { class: 'chips', role: 'group', 'aria-lab
     }
   }, s.name)));
 
+// There are too many instrument sounds for chips, so they are a list grouped by family.
+function soundPicker(t) {
+  const groups = [...new Set(Object.values(PRESETS).map((s) => s.group))].sort((a, b) => b.startsWith('Recorded') - a.startsWith('Recorded'));
+  return h('label', { class: 'field sound-field' }, 'Sound', h('select', {
+    id: 'sound-pick', value: t.sound,
+    onchange: async (e) => {
+      const id = e.target.value;
+      edit(() => { t.sound = id; });
+      await loadRecorded(id).catch(() => {});
+      const v = engine.noteOn(track(), 60);
+      setTimeout(() => engine.noteOff(v), 500);
+    }
+  }, ...groups.map((group) => h('optgroup', { label: group },
+    ...Object.entries(PRESETS).filter(([id, s]) => s.group === group && (offered(s) || id === t.sound)).map(([id, s]) => h('option', { value: id }, s.name))))
+    .filter((list) => list.children.length)));
+}
+
 // Pad 1 sits bottom left, pad 16 top right.
 const PAD_COLORS = ['#1493ff', '#1493ff', '#1493ff', '#1493ff', '#ff9d14', '#ff9d14', '#14d39a', '#14d39a', '#ff9d14', '#14d39a', '#14d39a', '#8f1bff', '#8f1bff', '#8f1bff', '#8f1bff', '#8f1bff'];
 
@@ -231,7 +249,7 @@ export function sourcePanel(t) {
   }
   const shift = (by) => () => { octave = Math.min(6, Math.max(1, octave + by)); refresh(); };
   const base = (octave + 1) * 12;
-  return h('div', { class: 'pane instrument' }, chips(t, PRESETS),
+  return h('div', { class: 'pane instrument' }, soundPicker(t),
     h('div', { class: 'octave' },
       h('button', { class: 'cbtn', 'aria-label': 'Octave down', onclick: shift(-1) }, icon('left', 18)),
       h('span', {}, `Oct ${octave}`),

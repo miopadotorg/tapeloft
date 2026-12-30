@@ -617,3 +617,8 @@ kbd { font: 600 9px var(--font); opacity: .55; }
   .master-presets { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .loopgrid { gap: 6px; }
 }
+.sound-field { padding: 4px 10px; }
+.sound-field select { min-width: 220px; }
+meter#mic-level { width: 100%; height: 18px; }
+.credits { padding-left: 18px; color: var(--muted); font-size: 12px; display: grid; gap: 6px; }
+.idea-list { display: flex; flex-direction: column; gap: 10px; }

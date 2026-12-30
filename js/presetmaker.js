@@ -1,5 +1,5 @@
-// Turns a short description into an effects rack with keyword rules. It is not a language model: it
-// looks for words it knows, in English or Indonesian, and says which ones it used.
+// Turns a short description into an effects rack with keyword rules: it looks for words it knows, in
+// English or Indonesian, and says which ones it used. ai/preset.js matches by meaning instead.
 import { newEffect } from './effects.js';
 
 const RULES = [
@@ -28,18 +28,18 @@ const RULES = [
 // Signal order, so the result sounds sensible however the words were typed.
 const ORDER = ['gate', 'deesser', 'eq', 'filter', 'overdrive', 'crush', 'comp', 'one', 'phaser', 'chorus', 'tremolo', 'widen', 'delay', 'reverb'];
 
+// Merge lists of [effect, settings] into one rack in signal order.
+export function buildRack(lists) {
+  const parts = new Map();
+  for (const effects of lists) for (const [type, values] of effects) parts.set(type, { ...parts.get(type), ...values });
+  return [...parts].sort((a, b) => ORDER.indexOf(a[0]) - ORDER.indexOf(b[0])).map(([type, values]) => newEffect(type, values));
+}
+
 export function describe(text) {
   // "no reverb" or "tanpa gema" leaves that word out.
   const wanted = text.toLowerCase().replace(/\b(no|without|less|tanpa|jangan|kurangi)\s+[\w-]+/g, ' ');
-  const found = [];
-  const parts = new Map();
-  for (const [pattern, label, effects] of RULES) {
-    if (!pattern.test(wanted)) continue;
-    found.push(label);
-    for (const [type, values] of effects) parts.set(type, { ...parts.get(type), ...values });
-  }
-  const rack = [...parts].sort((a, b) => ORDER.indexOf(a[0]) - ORDER.indexOf(b[0])).map(([type, values]) => newEffect(type, values));
-  return { rack, found };
+  const rules = RULES.filter(([pattern]) => pattern.test(wanted));
+  return { rack: buildRack(rules.map(([, , effects]) => effects)), found: rules.map(([, label]) => label) };
 }
 
 export const IDEAS = ['Warm and close vocal', 'Big dreamy space', 'Dirty lo-fi tape', 'Telephone voice', 'Punchy and bright', 'Suara jernih dengan sedikit gema'];

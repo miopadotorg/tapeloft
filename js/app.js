@@ -2,6 +2,8 @@
 import { newProject, newTrack, newNoteClip, clamp, setBar, upgrade } from './model.js';
 import { presetRack } from './effects.js';
 import { ensureKit } from './sampler.js';
+import { loadSounds } from './sampled.js';
+import { toast } from './dom.js';
 import { Engine } from './engine.js';
 import { LOOPS } from './loops.js';
 import * as storage from './storage.js';
@@ -36,7 +38,19 @@ export const snap = (beat) => (app.snap ? Math.round(beat / app.snap) * app.snap
 export const hooks = { changed() {}, closing() {}, opened() {}, async stop() {} };
 
 export const onChange = (fn) => app.listeners.add(fn);
+// Recorded instruments load as soon as a song uses them.
+let soundNames = '';
+function prepareSounds() {
+  const names = app.project.tracks.map((t) => t.sound).join();
+  if (names === soundNames) return;
+  soundNames = names;
+  loadSounds(app.project).then((failed) => {
+    if (failed.length) { toast(`Could not load the recording of ${failed.join(', ')}. A synth is standing in.`); }
+  });
+}
+
 export function refresh() {
+  prepareSounds();
   setBar(app.project.sig);
   app.listeners.forEach((fn) => fn());
 }

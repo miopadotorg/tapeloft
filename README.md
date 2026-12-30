@@ -1,5 +1,7 @@
 # Tapeloft
 
+Version 1.1. See [CHANGELOG.md](CHANGELOG.md).
+
 A multitrack music studio that runs in the browser: an original alternative to online studios such as BandLab. It is a static site with no build step and no server code.
 
 ## Run it
@@ -10,6 +12,14 @@ python3 -m http.server 8000
 
 Then open http://localhost:8000. Microphone recording needs `localhost` or HTTPS.
 
+## Put it online
+
+It is a folder of static files, so any static host with https works. With GitHub Pages: in the repository open **Settings > Pages**, choose **Deploy from a branch**, then `main` and `/ (root)`.
+
+## Test it on your phone
+
+Open the hosted address, then **Settings > Test microphone**. It records four seconds through the same path as a real take, shows the level and plays it back. Then record a take over a beat with headphones on, and adjust **Recording delay fix** if it lands late. Automated tests only use a simulated microphone.
+
 ## Layouts
 
 - **Desktop:** header, control row, timeline with a panel under it, a sound library on the right and a tab bar.
@@ -18,24 +28,37 @@ Then open http://localhost:8000. Microphone recording needs `localhost` or HTTPS
 ## What it does
 
 - **Studio:** multitrack timeline with drum, sampler, instrument and audio tracks; move, trim, split, duplicate, merge and loop clips; volume, pan and filter automation
-- **Instruments:** 57 synthesized instruments and 11 drum kits, a 16-pad sampler, a drum step grid with patterns A to H and swing, a piano roll, computer keyboard and MIDI
+- **Instruments:** 128 recorded instruments (General MIDI), 57 synths and 11 drum kits, a 16-pad sampler, a drum step grid with patterns A to H and swing, a piano roll, computer keyboard and MIDI
 - **Recording:** microphone takes; with the loop on, every pass is kept and you pick the best bar from each
 - **Audio tools:** gain, normalize, reverse, transpose, time stretch, fades and denoise
 - **Voice:** AutoPitch styles, voice changer, harmonizer (as new tracks), voice cleaner, audio to MIDI (one note at a time) and a voice trainer
 - **Mixing:** 14 effects including de-esser, noise gate and One Knob; 30 presets and your own; a preset maker that reads a short description; mixer and AutoMix
 - **Mastering:** 10 presets, intensity, three-band EQ, reference matching and A/B
 - **Ideas:** SongStarter and 24 ready-made beats in eight styles, loops, one-shots, a live looper, tuner and metronome
-- **Splitter:** vocals, drums, bass and the rest, with mute, solo, speed, pitch, loop and download
+- **Splitter:** vocals, drums, bass and the rest, by AI model or a quick split, with mute, solo, speed, pitch, loop and download
 - **Publish:** cover art, share, a video of the cover and waveform, and a release package (WAV, 3000 px cover, details) for a distributor
 - Export to MP3, WAV or a project file. Import audio, MIDI and project files.
 
 Songs are saved in the browser. Clearing site data deletes them, so export a project file to keep a copy.
 
-### What these tools are, and are not
+### AI tools
 
-Everything is signal processing and musical rules written for this app. There is no trained AI model and no recorded instrument library. So the splitter lets some sound bleed between stems, especially on dense commercial mixes, instruments sound synthetic, and the preset maker only knows the words in `js/presetmaker.js`. Voice effects work best on one clean voice.
+Three tools can use trained models. They run in the browser on your own device; no audio or text is sent anywhere. Each downloads only when you first choose it.
 
-Heavy jobs (splitting, stretching) run in the page. A few minutes of audio can take a while, more on a phone.
+| Tool | Model | Download | Without it |
+| --- | --- | --- | --- |
+| Splitter | Hybrid Transformer Demucs | about 172 MB, plus runtime | Quick split: seconds, but much more bleed |
+| SongStarter | Magenta: melody over chords, and drums | about 20 MB | Musical rules |
+| Describe a sound | Multilingual sentence model, chooses among 20 sounds | about 135 MB | Keywords (English and Indonesian) |
+
+- The splitter is slow without a graphics card. In testing, on a 4-core computer, it took about four times the length of the song. A phone is slower still and may run out of memory.
+- In testing with parts whose true sound was known, the AI splitter left 10 to 18 dB less bleed than the quick split. That was on synthesized parts and one spoken voice, not on commercial songs.
+- The AI SongStarter writes the melody and drum groove. Chords and bass line still come from rules.
+- The voice tools, AutoMix and mastering are signal processing, not AI.
+
+### Recorded instruments
+
+20 common ones ship with the app (`samples/`, about 8 MB). The other 108 download from GitHub the first time they are used, and a synth stands in until they arrive. Drum kits are still synthesized.
 
 If playback crackles, open **Settings** and set **Audio buffer** to Large. Phones use it by default.
 
@@ -89,6 +112,13 @@ With the same Supabase project, **Tools > Community** adds profiles, a feed of p
 
 Delivery to streaming services and royalty payments, paid plans, paid promotion, and curated industry opportunities. These need companies, contracts and money handling, not just code. The release package is what you hand to a distributor yourself.
 
+## Credits
+
+- Recorded instruments: FluidR3 GM soundfont by Frank Wen, rendered by [midi-js-soundfonts](https://github.com/gleitz/midi-js-soundfonts), [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). See `samples/LICENSE.txt`.
+- AI splitter: [Demucs](https://github.com/facebookresearch/demucs) (MIT), with code from [demucs-web](https://github.com/timcsy/demucs-web) (MIT) in `js/ai/demucs/`, run by [ONNX Runtime](https://onnxruntime.ai) (MIT).
+- AI SongStarter: [Magenta](https://github.com/magenta/magenta-js) (Apache 2.0).
+- Describe a sound: [Transformers.js](https://github.com/huggingface/transformers.js) with [paraphrase-multilingual-MiniLM-L12-v2](https://huggingface.co/sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2) (Apache 2.0).
+
 MP3 export loads [lamejs](https://github.com/zhuker/lamejs) from cdnjs, so it needs a connection.
 
 ## Test
@@ -101,6 +131,12 @@ node tests/smoke.mjs
 
 ```bash
 node tests/features.mjs
+```
+
+`tests/ai.mjs` runs the three AI tools with their real models. It downloads a few hundred megabytes.
+
+```bash
+node tests/ai.mjs
 ```
 
 `tests/collab.mjs` and `tests/community.mjs` run two browsers against a local Supabase (`supabase start`, with anonymous sign-ins on and the migrations applied). They need `SUPABASE_URL`, `SUPABASE_KEY` and `SUPABASE_LIB`, the path to `supabase.js` from the `@supabase/supabase-js` package.

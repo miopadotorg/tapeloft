@@ -1,4 +1,5 @@
-// Every instrument is synthesized, so the app ships with no sample files.
+// Instruments are either synthesized here or played from recordings (see sampled.js).
+import { RECORDED, LOOP, bankOf, loadRecorded } from './sampled.js';
 
 // Turn a sound down quickly from wherever it is now, so that stopping it does not click.
 export function fadeOut(param, t, tau = 0.006) {
@@ -66,6 +67,9 @@ export const PRESETS = {
   'music-box': { name: 'Music box', group: 'Mallets', fm: { ratio: 4.01, index: 0.7, decay: 0.4 }, waves: [['sine', 1200, 1]], env: [0.001, 1.4, 0, 0.9], gain: 0.24 }
 };
 
+// Each recorded instrument borrows a synth, which plays until its recording has loaded.
+for (const s of RECORDED) PRESETS[s.id] = { ...PRESETS[s.stand], name: s.name, group: s.group, recorded: s };
+
 export const DRUM_LANES = ['Kick', 'Snare', 'Clap', 'Closed hat', 'Open hat', 'Low tom', 'High tom', 'Shaker', 'Crash'];
 
 export const KITS = {
@@ -86,6 +90,11 @@ export const midiHz = (m) => 440 * 2 ** ((m - 69) / 12);
 
 export function voice(ctx, out, presetId, midi, time, vel = 0.8) {
   const p = PRESETS[presetId] || PRESETS.epiano;
+  if (p.recorded) {
+    const bank = bankOf(p.recorded.file);
+    if (bank) return recorded(ctx, out, p.recorded, bank, midi, time, vel);
+    loadRecorded(presetId).catch(() => {});
+  }
   const [a, d, s, r] = p.env;
   const freq = midiHz(midi);
   const amp = ctx.createGain();
@@ -160,6 +169,43 @@ export function voice(ctx, out, presetId, midi, time, vel = 0.8) {
       if (t < time) api.end = time;
       else { fadeOut(amp.gain, t, 0.01); api.end = t + 0.07; }
       sources.forEach((o) => o.stop(api.end));
+    }
+  };
+  return api;
+}
+
+// Play the nearest recorded note, shifted to the wanted pitch.
+function recorded(ctx, out, sound, bank, midi, time, vel) {
+  let nearest = null;
+  for (const note of bank.notes.keys()) if (nearest === null || Math.abs(note - midi) < Math.abs(nearest - midi)) nearest = note;
+  const src = ctx.createBufferSource();
+  src.buffer = bank.notes.get(nearest);
+  src.playbackRate.value = 2 ** ((midi - nearest) / 12);
+  if (sound.held && src.buffer.duration > LOOP.end) {
+    src.loop = true;
+    src.loopStart = LOOP.start;
+    src.loopEnd = LOOP.end;
+  }
+  const amp = ctx.createGain();
+  const peak = 0.42 * vel * bank.scale;
+  amp.gain.setValueAtTime(0, time);
+  amp.gain.linearRampToValueAtTime(peak, time + 0.004);
+  src.connect(amp).connect(out);
+  src.start(time);
+  src.onended = () => amp.disconnect();
+  const release = sound.held ? 0.2 : 0.35;
+  const api = {
+    end: src.loop ? Infinity : time + src.buffer.duration / src.playbackRate.value,
+    release(t) {
+      const at = Math.max(t, time + 0.006);
+      amp.gain.setTargetAtTime(0, at, release / 4);
+      api.end = Math.min(api.end, at + release * 1.6);
+      src.stop(at + release * 1.6);
+    },
+    kill(t) {
+      if (t < time) api.end = time;
+      else { fadeOut(amp.gain, t, 0.01); api.end = t + 0.07; }
+      src.stop(api.end);
     }
   };
   return api;

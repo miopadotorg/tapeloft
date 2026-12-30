@@ -5,6 +5,7 @@ import { collabPanel } from './collab-panel.js';
 import { PRESETS, KITS } from './sound.js';
 import { EFFECTS, FX_GROUPS, FX_PRESETS, newEffect, presetRack } from './effects.js';
 import { describe, IDEAS } from './presetmaker.js';
+import * as aiPreset from './ai/preset.js';
 import { autoMix } from './automix.js';
 import { AUTOPITCH, VOICES, HARMONIES, makeHarmony } from './voice.js';
 import { audioToNotes, channelsOf, toBuffer } from './dsp.js';
@@ -55,18 +56,49 @@ function moveEffect(t, f, by) {
 }
 
 // Type what you want to hear and get a rack to start from.
+let matcher = 'words'; // or 'ai'
 function describeSound(t) {
   const text = h('input', { id: 'describe-text', class: 'field-input', maxlength: 120, placeholder: 'e.g. warm vocal with a little echo', 'aria-label': 'Describe the sound' });
   const status = h('p', { class: 'meta', role: 'status' });
-  const make = () => {
-    const { rack, found } = describe(text.value);
-    if (!rack.length) { status.textContent = 'No words it knows yet. Try warm, bright, echo, hall, lo-fi, wide, dirty or telephone.'; return; }
-    edit(() => { t.rack = rack; t.preset = null; });
-    status.textContent = `Made from: ${found.join(', ')}. Undo brings the old effects back.`;
+  const note = h('p', { class: 'meta' });
+  const explain = () => {
+    note.textContent = matcher === 'ai'
+      ? `Builds effects for “${t.name}” by meaning, with a small language model on your device. Write a sentence in almost any language. The first use downloads about 135 MB.`
+      : `Builds effects for “${t.name}” from the words you type, in English or Indonesian. It matches keywords; it is not an AI model.`;
   };
+  let busy = false;
+  const make = async () => {
+    if (busy || !text.value.trim()) return;
+    busy = true;
+    let result;
+    let fallback = '';
+    if (matcher === 'ai') {
+      try {
+        result = await aiPreset.aiDescribe(text.value, (message) => { status.textContent = message; });
+      } catch (err) {
+        console.warn(err);
+        fallback = `The language model could not be used (${err.message}). `;
+      }
+    }
+    result ||= describe(text.value);
+    busy = false;
+    if (!result.rack.length) { status.textContent = `${fallback}Nothing matched. Try words like warm, bright, echo, hall, lo-fi, wide, dirty or telephone.`; return; }
+    edit(() => { t.rack = result.rack; t.preset = null; });
+    status.textContent = `${fallback}Made from: ${result.found.join(', ')}. Undo brings the old effects back.`;
+  };
+  const choose = aiPreset.available() && h('div', { class: 'chips' }, ...[['words', 'Keywords'], ['ai', 'AI model']].map(([id, label]) => h('button', {
+    class: `chip${matcher === id ? ' on' : ''}`, 'aria-pressed': String(matcher === id), 'data-matcher': id,
+    onclick: (e) => {
+      matcher = id;
+      for (const b of choose.children) { b.classList.toggle('on', b === e.currentTarget); b.setAttribute('aria-pressed', String(b === e.currentTarget)); }
+      explain();
+    }
+  }, label)));
   text.addEventListener('keydown', (e) => { if (e.key === 'Enter') make(); });
+  explain();
   modal('Describe a sound',
-    h('p', { class: 'meta' }, `Builds effects for “${t.name}” from the words you type, in English or Indonesian. It matches keywords; it is not an AI model.`),
+    choose || '',
+    note,
     text,
     h('div', { class: 'chips' }, ...IDEAS.map((idea) => h('button', { class: 'chip', onclick: () => { text.value = idea; make(); } }, idea))),
     h('button', { class: 'pill white', id: 'describe-make', onclick: make }, 'Make preset'),

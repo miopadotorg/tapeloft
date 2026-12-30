@@ -22,9 +22,9 @@ function role(t) {
   if (t.type === 'drum') return 'drums';
   if (t.type === 'audio') return 'voice';
   if (t.type === 'sampler') return 'other';
-  const group = PRESETS[t.sound]?.group;
+  const group = PRESETS[t.sound]?.group.replace('Recorded · ', '');
   if (group === 'Bass') return 'bass';
-  if (group === 'Pads' || group === 'Strings') return 'bed';
+  if (['Pads', 'Strings', 'Ensemble', 'Synth pad'].includes(group)) return 'bed';
   return 'other';
 }
 const TARGET = { drums: -17, bass: -19, voice: -17, bed: -25, other: -22 };

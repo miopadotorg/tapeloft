@@ -1,4 +1,5 @@
 // Dialogs and full screens: new track, key, songs, export, help, tuner, metronome, looper and mastering.
+import { VERSION } from './version.js';
 import { NOTE_NAMES, newNoteClip, newProject, newTrack, uid, clamp, keyName } from './model.js';
 import { app, engine, buffers, edit, begin, end, track, refresh, openProject, demoProject, flushSave, setTempo } from './app.js';
 import * as storage from './storage.js';
@@ -150,7 +151,10 @@ export function settingsDialog() {
       }
     }, ...Object.entries(BUFFERS).map(([id, b]) => h('option', { value: id }, b.name))))),
     h('p', { class: 'meta' }, 'If playback crackles or stutters, choose the large buffer.'),
-    h('div', { class: 'toolbar' }, h('button', { class: 'pill', onclick: keyDialog }, `Key: ${keyName(p.key)}`), h('button', { class: 'pill', onclick: helpDialog }, 'Help')));
+    h('div', { class: 'toolbar' }, h('button', { class: 'pill', onclick: keyDialog }, `Key: ${keyName(p.key)}`),
+      h('button', { class: 'pill', id: 'mic-test', onclick: lazy('./mictest.js', 'micTest') }, 'Test microphone'),
+      h('button', { class: 'pill', onclick: helpDialog }, 'Help'),
+      h('button', { class: 'pill', id: 'about', onclick: lazy('./about.js', 'aboutDialog') }, `About · v${VERSION}`)));
 }
 
 export function helpDialog() {

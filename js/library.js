@@ -1,4 +1,5 @@
 // The sound library: instruments, packs, loops and one-shots.
+import { offered } from './sampled.js';
 import { BAR, NOTE_NAMES, newNoteClip, newTrack } from './model.js';
 import { app, engine, edit, track, refresh } from './app.js';
 import { PRESETS, KITS } from './sound.js';
@@ -76,10 +77,11 @@ function results() {
       item('Voice / audio', 'Microphone or file', 'mic', add('audio'), 'audio'),
       item('Sampler', '16 pads', 'sampler', add('sampler'), 'sampler'),
       ...Object.entries(KITS).map(([id, k]) => item(k.name, 'Drum machine', 'drum', add('drum', id, 'Drums'), id)),
-      ...[...new Set(Object.values(PRESETS).map((s) => s.group))].flatMap((group) => [
-        h('h4', { class: 'inst-group' }, group),
-        ...Object.entries(PRESETS).filter(([, s]) => s.group === group).map(([id, s]) => item(s.name, group, 'piano', add('synth', id, s.name), id))
-      ])
+      // Recorded instruments first, then the synths.
+      ...[...new Set(Object.values(PRESETS).map((s) => s.group))].sort((a, b) => b.startsWith('Recorded') - a.startsWith('Recorded')).flatMap((group) => {
+        const found = Object.entries(PRESETS).filter(([, s]) => s.group === group && offered(s) && `${s.name} ${group}`.toLowerCase().includes(filter.text.toLowerCase()));
+        return found.length ? [h('h4', { class: 'inst-group' }, group), ...found.map(([id, s]) => item(s.name, group, 'piano', add('synth', id, s.name), id))] : [];
+      })
     ];
   }
   if (tab === 'packs') {
@@ -126,7 +128,8 @@ export function renderLibrary() {
   if (!app.side) return;
   shell ??= build();
   for (const b of shell.tabs.querySelectorAll('[data-side]')) b.setAttribute('aria-selected', String(b.dataset.side === app.sideTab));
-  shell.filters.hidden = app.sideTab === 'instruments' || app.sideTab === 'packs';
+  shell.filters.hidden = app.sideTab === 'packs';
+  shell.filters.querySelector('.lib-selects').style.display = app.sideTab === 'instruments' ? 'none' : '';
   shell.search.value = filter.text;
   shell.instrument.value = filter.instrument;
   shell.genre.value = filter.genre;

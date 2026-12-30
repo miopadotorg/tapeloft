@@ -16,42 +16,42 @@ const rows = (spec) => Object.entries(spec).flatMap(([lane, pattern]) =>
 // degrees are steps of the scale (0 is the home chord). bass rows are [start beat, length, octave jump].
 export const GENRES = {
   'Hip hop': {
-    bpm: [82, 96], scale: 'minor', kits: ['boom', 'lofi'], chords: ['epiano', 'wurli', 'pad'], bass: ['sub', 'finger-bass'], melody: ['bell', 'vibes', 'flute'], fx: 'Lo-fi tape',
+    bpm: [82, 96], scale: 'minor', kits: ['boom', 'lofi'], chords: ['gm-electric_piano_1', 'wurli', 'pad'], bass: ['sub', 'gm-acoustic_bass'], melody: ['bell', 'gm-vibraphone', 'gm-flute'], fx: 'Lo-fi tape',
     drums: [{ 0: 'X......x..X.....', 1: '....X.......X...', 3: 'x.o.x.o.x.o.x.oo' }, { 0: 'X..x......x..x..', 1: '....X.......X..o', 3: 'x.x.x.x.x.x.x.x.' }],
     progressions: [[0, 5, 2, 6], [0, 3, 4, 3], [5, 6, 0, 0]], line: [[0, 1.5], [1.75, 0.25], [2.5, 1.2]], comp: [[0, 2.4], [2.5, 1.3]], busy: 0.3
   },
   Trap: {
-    bpm: [132, 148], scale: 'minor', kits: ['trap', 'eight'], chords: ['dark-pad', 'choir', 'bright-piano'], bass: ['808', 'sub'], melody: ['bell', 'kalimba', 'flute'], fx: 'Dreamy',
+    bpm: [132, 148], scale: 'minor', kits: ['trap', 'eight'], chords: ['dark-pad', 'gm-choir_aahs', 'gm-acoustic_grand_piano'], bass: ['808', 'sub'], melody: ['bell', 'kalimba', 'gm-flute'], fx: 'Dreamy',
     drums: [{ 0: 'X......x..x.....', 2: '........X.......', 3: 'x.x.x.x.xxxxx.x.' }, { 0: 'X.......x...x...', 2: '........X.......', 3: 'x.x.xxx.x.x.xxxx' }],
     progressions: [[0, 0, 5, 4], [0, 5, 0, 6], [0, 3, 0, 4]], line: [[0, 2.2], [2.75, 1]], comp: [[0, 4]], busy: 0.45
   },
   House: {
-    bpm: [120, 126], scale: 'minor', kits: ['house'], chords: ['organ', 'trance', 'bright-piano'], bass: ['bass', 'reese'], melody: ['soft-lead', 'pluck', 'marimba'], fx: 'Wide synth',
+    bpm: [120, 126], scale: 'minor', kits: ['house'], chords: ['organ', 'trance', 'gm-acoustic_grand_piano'], bass: ['bass', 'reese'], melody: ['soft-lead', 'pluck', 'marimba'], fx: 'Wide synth',
     drums: [{ 0: 'X...X...X...X...', 1: '....x.......x...', 3: '..x...x...x...x.', 7: 'oooooooooooooooo' }],
     progressions: [[0, 3, 4, 3], [0, 5, 6, 4], [3, 4, 0, 0]], line: [[0.5, 0.4], [1.5, 0.4], [2.5, 0.4], [3.5, 0.4]], comp: [[0.5, 0.4], [1.5, 0.4], [2.75, 0.6]], busy: 0.4
   },
   Pop: {
-    bpm: [96, 116], scale: 'major', kits: ['studio', 'tight'], chords: ['grand', 'nylon', 'pad'], bass: ['finger-bass', 'pick-bass'], melody: ['square-lead', 'flute', 'pluck'], fx: 'Big hall',
+    bpm: [96, 116], scale: 'major', kits: ['studio', 'tight'], chords: ['gm-acoustic_grand_piano', 'gm-acoustic_guitar_steel', 'pad'], bass: ['gm-electric_bass_finger', 'pick-bass'], melody: ['square-lead', 'gm-flute', 'gm-violin'], fx: 'Big hall',
     drums: [{ 0: 'X.......X.x.....', 1: '....X.......X...', 3: 'x.x.x.x.x.x.x.x.' }, { 0: 'X...X...X...X...', 2: '....X.......X...', 3: 'x.x.x.x.x.x.x.x.' }],
     progressions: [[0, 4, 5, 3], [0, 5, 3, 4], [5, 3, 0, 4]], line: [[0, 0.9], [1, 0.9], [2, 0.9], [3, 0.9]], comp: [[0, 1.9], [2, 1.9]], busy: 0.4
   },
   'R&B': {
-    bpm: [68, 86], scale: 'minor', kits: ['lofi', 'soft'], chords: ['epiano', 'wurli', 'air'], bass: ['finger-bass', 'sub'], melody: ['vibes', 'sax', 'soft-lead'], fx: 'Dreamy',
+    bpm: [68, 86], scale: 'minor', kits: ['lofi', 'soft'], chords: ['gm-electric_piano_1', 'wurli', 'air'], bass: ['gm-electric_bass_finger', 'sub'], melody: ['gm-vibraphone', 'gm-alto_sax', 'soft-lead'], fx: 'Dreamy',
     drums: [{ 0: 'X..x....x.......', 2: '....X.......X..o', 3: 'x.o.x.ooxo..x.o.' }],
     progressions: [[3, 4, 2, 5], [0, 3, 6, 2], [5, 4, 0, 0]], line: [[0, 1.4], [2, 0.6], [2.75, 1]], comp: [[0, 3.6]], busy: 0.25, sevenths: true
   },
   'Lo-fi': {
-    bpm: [72, 88], scale: 'major', kits: ['lofi'], chords: ['wurli', 'epiano', 'nylon'], bass: ['sub', 'finger-bass'], melody: ['kalimba', 'music-box', 'vibes'], fx: 'Lo-fi tape',
+    bpm: [72, 88], scale: 'major', kits: ['lofi'], chords: ['wurli', 'gm-electric_piano_1', 'gm-acoustic_guitar_nylon'], bass: ['sub', 'gm-acoustic_bass'], melody: ['kalimba', 'music-box', 'gm-vibraphone'], fx: 'Lo-fi tape',
     drums: [{ 0: 'X......x..X.....', 1: '....X.......X...', 3: 'o.x.o.x.o.x.o.x.' }],
     progressions: [[1, 4, 0, 5], [3, 2, 1, 0], [0, 5, 1, 4]], line: [[0, 2], [2.5, 1.2]], comp: [[0, 2.2], [2.5, 1.2]], busy: 0.3, sevenths: true
   },
   Afrobeat: {
-    bpm: [100, 112], scale: 'minor', kits: ['studio', 'house'], chords: ['muted-guitar', 'marimba', 'organ'], bass: ['finger-bass', 'bass'], melody: ['brass', 'marimba', 'flute'], fx: 'Phase clean',
+    bpm: [100, 112], scale: 'minor', kits: ['studio', 'house'], chords: ['gm-electric_guitar_clean', 'gm-marimba', 'organ'], bass: ['gm-electric_bass_finger', 'bass'], melody: ['gm-trumpet', 'gm-marimba', 'gm-flute'], fx: 'Phase clean',
     drums: [{ 0: 'X...X..X..X.X...', 1: '...x..x....x..x.', 3: 'x.xx.x.xx.xx.x.x', 6: '......o.......o.' }],
     progressions: [[0, 4, 5, 3], [0, 3, 4, 3], [5, 4, 0, 4]], line: [[0, 0.7], [1.5, 0.4], [2.5, 0.7], [3.5, 0.4]], comp: [[0, 0.3], [0.75, 0.3], [1.5, 0.3], [2.5, 0.3], [3.25, 0.3]], busy: 0.5
   },
   Dangdut: {
-    bpm: [116, 132], scale: 'minor', kits: ['kendang'], chords: ['organ', 'muted-guitar', 'rock-organ'], bass: ['finger-bass', 'pick-bass'], melody: ['suling', 'sitar', 'soft-lead'], fx: 'Big hall',
+    bpm: [116, 132], scale: 'minor', kits: ['kendang'], chords: ['gm-drawbar_organ', 'muted-guitar', 'rock-organ'], bass: ['gm-electric_bass_finger', 'pick-bass'], melody: ['suling', 'gm-pan_flute', 'soft-lead'], fx: 'Big hall',
     drums: [{ 0: 'X.....X...X.....', 1: '...x......x..x.x', 3: 'o.o.o.o.o.o.o.o.', 5: '....x.......x...' }],
     progressions: [[0, 3, 4, 0], [0, 6, 5, 4], [3, 0, 4, 0]], line: [[0, 0.9], [1.5, 0.4], [2, 0.9], [3, 0.9]], comp: [[0.5, 0.3], [1.5, 0.3], [2.5, 0.3], [3.5, 0.3]], busy: 0.55
   }
@@ -69,6 +69,13 @@ export function idea(genreName, seed, root = null) {
   const note = (step, octave) => 12 * (octave + 1) + key.root + 12 * Math.floor(step / 7) + scale[((step % 7) + 7) % 7];
   const progression = pick(g.progressions, rnd);
   const chord = (degree) => (g.sevenths ? [0, 2, 4, 6] : [0, 2, 4]).map((i) => note(degree + i, degree > 3 ? 2 : 3) + 12);
+  // Chord symbols, such as Am or Cmaj7, for the melody model.
+  const symbol = (degree) => {
+    const [root, third, fifth, seventh] = [0, 2, 4, 6].map((i) => note(degree + i, 3));
+    const triad = third - root === 4 ? (fifth - root === 8 ? 'aug' : '') : fifth - root === 6 ? 'dim' : 'm';
+    const top = !g.sevenths || triad === 'dim' || triad === 'aug' ? '' : seventh - root === 11 ? 'maj7' : '7';
+    return `${NOTE_NAMES[root % 12]}${triad}${top}`;
+  };
 
   const beat = pick(g.drums, rnd);
   const drums = [0, 1].flatMap((bar) => rows(beat).map((n) => ({ ...n, s: n.s + bar * 4 })));
@@ -98,7 +105,7 @@ export function idea(genreName, seed, root = null) {
   const bassSound = pick(g.bass, rnd);
   const lead = pick(g.melody, rnd);
   return {
-    genre: genreName, seed, bpm, key,
+    genre: genreName, seed, bpm, key, chords: progression.map(symbol),
     name: `${pick(['Night', 'Paper', 'Harbor', 'Amber', 'Quiet', 'Neon', 'Coastal', 'Velvet'], rnd)} ${pick(['drive', 'window', 'signal', 'bloom', 'echo', 'tide', 'street', 'moon'], rnd)}`,
     detail: `${genreName} · ${NOTE_NAMES[key.root]} ${g.scale === 'major' ? 'maj' : 'min'} · ${bpm} bpm`,
     parts: [

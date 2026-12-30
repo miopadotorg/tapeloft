@@ -323,6 +323,8 @@ await closeDialog();
 step('24 ready-made beats');
 
 await openTool('splitter');
+// The quick split needs no download; the AI model has its own test (ai.mjs).
+await page.click('[data-method="quick"]');
 await page.click('#split-mix');
 await page.waitForSelector('.stem', { timeout: 180000 });
 await page.click('#split-play');
@@ -413,6 +415,46 @@ for (const tool of ['songstarter', 'publish', 'splitter', 'trainer']) {
   await closeDialog();
 }
 step('tool screens fit a phone');
+
+const recorded = await page.evaluate(async () => {
+  const { voice } = await import('/js/sound.js');
+  const { BUNDLED, loadRecorded, bankOf } = await import('/js/sampled.js');
+  const quiet = [];
+  for (const file of BUNDLED) {
+    await loadRecorded(`gm-${file}`);
+    const ctx = new OfflineAudioContext(1, 44100 * 5, 44100);
+    voice(ctx, ctx.destination, `gm-${file}`, 62, 0, 0.8).release(4.5);
+    const d = (await ctx.startRendering()).getChannelData(0);
+    const loudest = (a, b) => d.slice(a * 44100, b * 44100).reduce((m, v) => Math.max(m, Math.abs(v)), 0);
+    // Held instruments must still be sounding after the recording itself has run out.
+    const held = ['violin', 'flute', 'cello', 'trumpet', 'alto_sax', 'choir_aahs', 'string_ensemble_1', 'drawbar_organ', 'pan_flute'].includes(file);
+    if (!bankOf(file) || loudest(0, 1) < 0.03 || loudest(0, 1) > 0.7 || (held && loudest(3.5, 4.4) < 0.02)) quiet.push(file);
+  }
+  return { count: BUNDLED.size, quiet };
+});
+assert.deepEqual(recorded.quiet, []);
+step(`${recorded.count} bundled recordings load, sound and sustain`);
+
+await page.evaluate(async () => {
+  const { edit, app } = await import('/js/app.js');
+  const t = app.project.tracks.find((x) => x.type === 'synth');
+  edit(() => { app.trackId = t.id; app.clipId = null; app.panel = 'source'; });
+});
+await page.selectOption('#sound-pick', 'gm-violin');
+await page.waitForFunction(async () => !!(await import('/js/sampled.js')).bankOf('violin'));
+step('a recorded instrument can be chosen for a track');
+
+await page.click('[data-act="settings"]');
+await page.click('#about');
+await page.waitForSelector('#modal h3:has-text("Tapeloft 1.1")');
+await closeDialog();
+await page.click('[data-act="settings"]');
+await page.click('#mic-test');
+await page.click('#mic-start');
+await page.waitForSelector('#mic-details dt', { timeout: 15000 });
+assert.match(await page.textContent('#mic-status'), /microphone works|quiet|loud|silence/);
+await closeDialog();
+step('version, credits and the microphone test');
 
 assert.deepEqual(errors, []);
 step('no page errors');

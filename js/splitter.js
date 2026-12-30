@@ -3,6 +3,7 @@ import { newTrack, uid } from './model.js';
 import { app, engine, buffers, edit, storeAudio } from './app.js';
 import { separate, stretch, transpose, channelsOf, toBuffer, STEMS } from './dsp.js';
 import { encodeWav, zipFiles, saveFile } from './files.js';
+import * as ai from './ai/split.js';
 import { screen } from './screens.js';
 import { h, $ } from './dom.js';
 import { icon } from './icons.js';
@@ -10,6 +11,7 @@ import { drawWave } from './timeline.js';
 
 const LIMIT = 10 * 60;
 let song = null; // { name, stems: AudioBuffer[] } — kept while the app is open.
+let method = null; // 'ai' or 'quick'
 
 const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
@@ -35,7 +37,8 @@ export function splitterScreen() {
     playing = [];
     cancelAnimationFrame(raf);
   };
-  screen('full', 'Splitter', () => { alive = false; stop(); gains.forEach((g) => g.disconnect()); }, body);
+  screen('full', 'Splitter', () => { alive = false; stop(); gains.forEach((g) => g.disconnect()); if (busy) ai.cancel(); }, body);
+  method ||= ai.available() ? 'ai' : 'quick';
 
   const applyLevels = () => {
     const solo = level.some((l) => l.solo);
@@ -51,23 +54,46 @@ export function splitterScreen() {
     busy = true;
     const bar = h('progress', { max: 1, value: 0 });
     const percent = h('p', { class: 'meta', role: 'status' }, 'Separating…');
-    body.replaceChildren(h('div', { class: 'progress-box' }, h('h3', {}, name), bar, percent));
+    let cancelled = false;
+    body.replaceChildren(h('div', { class: 'progress-box' }, h('h3', {}, name), bar, percent,
+      method === 'ai' && h('p', { class: 'meta' }, 'Keep this window open until it finishes.'),
+      method === 'ai' && h('button', { class: 'pill', id: 'split-cancel', onclick: () => { cancelled = true; ai.cancel(); busy = false; pick(); } }, 'Cancel')));
+    const step = (p, text) => {
+      if (!alive) throw new Error('closed');
+      bar.value = p;
+      percent.textContent = `${text} ${Math.round(p * 100)}%`;
+    };
     try {
-      const stems = await separate(source, (p) => {
-        if (!alive) throw new Error('closed');
-        bar.value = p;
-        percent.textContent = `Separating… ${Math.round(p * 100)}%`;
-      });
-      song = { name, stems };
+      let stems;
+      if (method === 'ai') {
+        let began = 0;
+        stems = await ai.aiSeparate(source, (s) => {
+          if (!alive) return;
+          if (s.type === 'download') step(s.progress, 'Downloading the model…');
+          else if (s.type === 'starting') { began = performance.now() / 1000; bar.removeAttribute('value'); percent.textContent = 'Starting the model…'; }
+          else {
+            const left = ((performance.now() / 1000 - began) / Math.max(s.progress, 0.01)) * (1 - s.progress);
+            step(s.progress, `Separating${s.gpu ? ' on the graphics card' : ''}…`);
+            if (s.progress > 0.05 && left > 20) percent.textContent += `, about ${left > 90 ? `${Math.round(left / 60)} min` : `${Math.round(left)} s`} left`;
+          }
+        });
+      } else {
+        stems = await separate(source, (p) => step(p, 'Separating…'));
+      }
+      if (cancelled || !alive) return;
+      song = { name, stems, method };
       shown = stems;
       speed = 1;
       pitch = 0;
       at = 0;
       show();
     } catch (err) {
-      if (alive) { console.warn(err); pick('Could not separate that recording.'); }
+      if (alive && !cancelled) {
+        console.warn(err);
+        pick(method === 'ai' ? `The AI model could not finish: ${err.message} Try again, or use the quick split.` : 'Could not separate that recording.');
+      }
     } finally {
-      busy = false;
+      if (!cancelled) busy = false;
     }
   }
 
@@ -86,8 +112,24 @@ export function splitterScreen() {
       }
     });
     const mine = songsAudio();
+    const note = h('p', { class: 'meta', id: 'split-note' });
+    const describeMethod = async () => {
+      if (method === 'quick') {
+        note.textContent = 'Quick split analyses the sound without a model. It takes seconds, but the parts bleed into each other.';
+        return;
+      }
+      const ready = await ai.downloaded();
+      note.textContent = `A trained model (Demucs) separates far more cleanly, on your own device. ${ready ? 'The model is already downloaded.' : 'It downloads 172 MB the first time.'} Expect a few minutes per song; a computer is much faster than a phone.`;
+    };
+    const choose = ai.available() && h('div', { class: 'chips' }, ...[['ai', 'AI model'], ['quick', 'Quick']].map(([id, label]) => h('button', {
+      class: `chip${method === id ? ' on' : ''}`, 'aria-pressed': String(method === id), 'data-method': id,
+      onclick: () => { method = id; pick(); }
+    }, label)));
+    describeMethod();
     body.replaceChildren(
-      h('p', { class: 'meta' }, 'Splits a recording into vocals, drums, bass and the rest. It works by analysing the sound, without a trained model, so expect some bleed between parts.'),
+      h('p', { class: 'meta' }, 'Splits a recording into vocals, drums, bass and the rest.'),
+      choose || '',
+      note,
       message ? h('p', { class: 'meta', role: 'alert' }, message) : '',
       h('div', { class: 'toolbar center' },
         h('button', { class: 'pill white', id: 'split-import', onclick: () => file.click() }, icon('file', 16), 'Import a song'),
@@ -191,6 +233,7 @@ export function splitterScreen() {
 
     body.replaceChildren(
       h('h3', {}, song.name),
+      h('p', { class: 'meta' }, song.method === 'ai' ? 'Separated by the AI model.' : 'Separated with the quick split.'),
       ...rows,
       h('div', { class: 'transport-row' }, playButton, seek, time),
       h('div', { class: 'toolbar center' },

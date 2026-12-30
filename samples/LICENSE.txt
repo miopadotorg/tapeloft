@@ -1,0 +1,8 @@
+The recordings in this folder are from the FluidR3 GM soundfont by Frank Wen, rendered to MP3 by the
+midi-js-soundfonts project (https://github.com/gleitz/midi-js-soundfonts). That project releases them
+under the Creative Commons Attribution 3.0 license: https://creativecommons.org/licenses/by/3.0/
+
+Changes made here: only every third semitone within each instrument's usual range is kept, and the
+app pitches those to the notes between them, loops sustained sounds and evens out their loudness.
+
+They are not covered by the AGPL license that applies to the rest of Tapeloft.
