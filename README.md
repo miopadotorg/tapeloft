@@ -107,4 +107,4 @@ node tests/features.mjs
 
 ## License
 
-Tapeloft is free software under the [GNU Affero General Public License, version 3](LICENSE) (AGPL-3.0-only). If you change it and let people use your version over a network, you must offer them its source code.
+Tapeloft is free software under the [GNU Affero General Public License](LICENSE), version 3 or (at your option) any later version (AGPL-3.0-or-later). If you change it and let people use your version over a network, you must offer them its source code.
