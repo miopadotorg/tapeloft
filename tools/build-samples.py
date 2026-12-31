@@ -102,7 +102,9 @@ def main():
             data = render(work, 9, program, [note for note, _ in LANES], 0.3, 5.0)
             write(out / 'kits' / f'{kit}.js', f'The {kit} drum kit', {lane: encode(work, data, lane * 5.0, seconds, 3) for lane, (_, seconds) in enumerate(LANES)})
     (out / 'LICENSE.txt').write_text(
-        'The recordings in this folder are rendered from the FluidR3 GM soundfont.\n\n'
+        'The files that name the Versilian Community Sample Library in their first line are in the public domain\n'
+        '(CC0 1.0): https://github.com/sgossner/VCSL\n\n'
+        'All the others in this folder are rendered from the FluidR3 GM soundfont.\n\n'
         'Copyright (c) 2000-2002, 2008 Frank Wen\n\n'
         'Permission is hereby granted, free of charge, to any person obtaining a copy of this software and\n'
         'associated documentation files (the "Software"), to deal in the Software without restriction, including\n'

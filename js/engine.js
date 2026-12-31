@@ -3,6 +3,7 @@ import { loadSounds } from './sampled.js';
 import { BAR, clipBeats, noteEvents, songEnd } from './model.js';
 import { voice, drum, sample, fadeOut as fadeNow } from './sound.js';
 import { createEffect } from './effects.js';
+import { arpeggiate } from './arp.js';
 
 export const MASTER_PRESETS = {
   off: { name: 'Off', low: 0, mid: 0, high: 0, drive: 0, threshold: 0, ratio: 1, gain: 1, color: '#9aa4b2' },
@@ -15,6 +16,7 @@ export const MASTER_PRESETS = {
   natural: { name: 'Natural', low: 0.5, mid: 0, high: 0.8, drive: 0, threshold: -14, ratio: 1.6, gain: 1.1, color: '#8ddc4a' },
   punch: { name: 'Punch', low: 3, mid: 1.5, high: 1, drive: 0.08, threshold: -24, ratio: 4, gain: 1.4, color: '#ff3f8e' },
   cinematic: { name: 'Cinematic', low: 3.5, mid: -2.5, high: 2.5, drive: 0, threshold: -20, ratio: 2, gain: 1.15, color: '#4ad7ff' },
+  spatial: { name: 'Spatial', low: 1, mid: -1, high: 2, drive: 0, threshold: -16, ratio: 1.8, gain: 1.12, wide: 0.45, color: '#8f7bff' },
   vocal: { name: 'Vocal', low: -1.5, mid: 3, high: 1.5, drive: 0, threshold: -20, ratio: 3, gain: 1.2, color: '#ffd23f' }
 };
 
@@ -37,7 +39,22 @@ export function createMaster(ctx) {
   // The mastering EQ on top of the preset.
   const eq = [filterNode(ctx, 'lowshelf', 180), filterNode(ctx, 'peaking', 1200), filterNode(ctx, 'highshelf', 5200)];
   eq[1].Q.value = 0.7;
-  input.connect(low).connect(mid).connect(high).connect(eq[0]).connect(eq[1]).connect(eq[2]).connect(shaper).connect(glue).connect(output);
+  input.connect(low).connect(mid).connect(high).connect(eq[0]).connect(eq[1]).connect(eq[2]).connect(shaper).connect(glue);
+  // Wider stereo: each side gives up some of what it shares with the other.
+  const sides = ctx.createChannelSplitter(2);
+  const both = ctx.createChannelMerger(2);
+  const stereo = ctx.createGain();
+  stereo.channelCount = 2;
+  stereo.channelCountMode = 'explicit';
+  const own = [ctx.createGain(), ctx.createGain()];
+  const other = [ctx.createGain(), ctx.createGain()];
+  other.forEach((g) => { g.gain.value = 0; });
+  glue.connect(stereo).connect(sides);
+  for (const ch of [0, 1]) {
+    sides.connect(own[ch], ch).connect(both, 0, ch);
+    sides.connect(other[ch], ch).connect(both, 0, 1 - ch);
+  }
+  both.connect(output);
   let drive = 0;
   function set(master, { instant = false, volume = 1 } = {}) {
     // Switched off, mastering leaves the sound alone but remembers its settings.
@@ -55,6 +72,9 @@ export function createMaster(ctx) {
     to(high.gain, m.high * amount);
     to(glue.threshold, m.threshold * Math.min(1.5, amount));
     to(glue.ratio, 1 + (m.ratio - 1) * amount);
+    const wide = (m.wide || 0) * amount;
+    own.forEach((g) => to(g.gain, 1 + wide / 2));
+    other.forEach((g) => to(g.gain, -wide / 2));
     to(output.gain, (1 + (m.gain - 1) * amount) * volume);
     const next = m.drive * amount;
     if (next !== drive) {
@@ -238,7 +258,8 @@ function scheduleSpan(g, project, buffers, { from, to, time, overlap, hardStop =
         if (v) voices.add(v);
         continue;
       }
-      for (const n of noteEvents(clip)) {
+      const notes = noteEvents(clip);
+      for (const n of track.type === 'synth' ? arpeggiate(notes, track.arp, clip.start) : notes) {
         const beat = clip.start + n.s;
         if (beat < from - 1e-6 || beat >= to - 1e-6) continue;
         const offbeat = Math.abs(((beat * 4) % 2) - 1) < 0.01;

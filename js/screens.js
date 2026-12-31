@@ -355,7 +355,7 @@ export function looperDialog() {
 
 // ---- Mastering ----
 const clockText = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
-const PRESET_ICONS = { off: 'close', universal: 'note', fire: 'wave', clarity: 'feather', tape: 'sampler', warm: 'volume', bass: 'drum', natural: 'feather', punch: 'drum', cinematic: 'wave', vocal: 'mic' };
+const PRESET_ICONS = { off: 'close', universal: 'note', fire: 'wave', clarity: 'feather', tape: 'sampler', warm: 'volume', bass: 'drum', natural: 'feather', punch: 'drum', cinematic: 'wave', spatial: 'mixer', vocal: 'mic' };
 
 export async function masteringScreen() {
   const project = app.project;

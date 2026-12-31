@@ -1,6 +1,6 @@
 // The page side of the AI splitter.
-import { STEMS, channelsOf, toBuffer, resample } from '../dsp.js';
-import { DEMUCS } from './sources.js';
+import { channelsOf, toBuffer, resample } from '../dsp.js';
+import { DEMUCS, BAND } from './sources.js';
 import { cached } from './download.js';
 import { isHosted } from '../files.js';
 
@@ -9,15 +9,16 @@ let worker = null;
 
 // The copy inside claude.ai may not download anything, so the model cannot run there.
 export const available = () => !isHosted() && typeof Worker === 'function' && typeof WebAssembly === 'object';
-export const downloaded = () => cached(DEMUCS);
+export const downloaded = (band) => cached(band ? BAND : DEMUCS);
 
 export function cancel() {
   worker?.terminate();
   worker = null;
 }
 
-// Returns the stems in the same order as STEMS. onStatus gets { type, progress, gpu }.
-export async function aiSeparate(buffer, onStatus = () => {}) {
+// Returns { vocals, drums, bass, other }, and with `band` also guitar and piano. onStatus gets
+// { type, progress, gpu }.
+export async function aiSeparate(buffer, onStatus = () => {}, band = false) {
   const channels = channelsOf(buffer).map((d) => (buffer.sampleRate === RATE ? d.slice() : resample(d, buffer.sampleRate / RATE)));
   const [left, right = left.slice()] = channels;
   worker ||= new Worker(new URL('./split-worker.js', import.meta.url), { type: 'module' });
@@ -29,7 +30,7 @@ export async function aiSeparate(buffer, onStatus = () => {}) {
       else if (data.type === 'error') fail(data.message);
       else onStatus(data);
     };
-    worker.postMessage({ left, right, webgpu: true }, [left.buffer, right.buffer]);
+    worker.postMessage({ left, right, webgpu: true, band }, [left.buffer, right.buffer]);
   });
-  return STEMS.map((s) => toBuffer(stems[s.id], RATE));
+  return Object.fromEntries(Object.entries(stems).map(([id, pair]) => [id, toBuffer(pair, RATE)]));
 }

@@ -1,32 +1,37 @@
-// Runs the Demucs model away from the page, so the app stays usable while it works.
+// Runs the big splitter models away from the page, so the app stays usable while they work.
 import { DemucsProcessor } from './demucs/processor.js';
-import { ORT, DEMUCS, DEMUCS_BYTES } from './sources.js';
+import { BandProcessor } from './demucs/band.js';
+import { ORT, DEMUCS, DEMUCS_BYTES, BAND, BAND_BYTES } from './sources.js';
 import { download } from './download.js';
 
 let processor = null;
+let loaded = null; // which model `processor` holds
 let usingGpu = false;
 
-async function load(webgpu) {
+async function load(webgpu, band) {
   const ort = await import(`${ORT}ort.webgpu.min.mjs`);
   ort.env.wasm.wasmPaths = ORT;
   // Several threads need a cross-origin isolated page; otherwise the runtime uses one.
   ort.env.wasm.numThreads = self.crossOriginIsolated ? Math.min(8, navigator.hardwareConcurrency || 4) : 1;
-  const model = await download(DEMUCS, DEMUCS_BYTES, (p) => postMessage({ type: 'download', progress: p }));
+  const model = await download(band ? BAND : DEMUCS, band ? BAND_BYTES : DEMUCS_BYTES, (p) => postMessage({ type: 'download', progress: p }));
   postMessage({ type: 'starting' });
   const gpu = webgpu && !!(await navigator.gpu?.requestAdapter().catch(() => null));
   usingGpu = gpu;
-  const made = new DemucsProcessor({
+  const made = new (band ? BandProcessor : DemucsProcessor)({
     ort,
     sessionOptions: { executionProviders: gpu ? ['webgpu', 'wasm'] : ['wasm'] },
     onProgress: (p) => postMessage({ type: 'progress', progress: Math.min(1, p.progress), gpu })
   });
   await made.loadModel(model);
+  loaded = band;
   return made;
 }
 
 self.onmessage = async ({ data }) => {
+  const band = !!data.band;
   try {
-    processor ||= await load(data.webgpu);
+    if (loaded !== band) processor = null;
+    processor ||= await load(data.webgpu, band);
     let stems;
     try {
       stems = await processor.separate(data.left, data.right);
@@ -34,7 +39,7 @@ self.onmessage = async ({ data }) => {
       if (!usingGpu) throw err;
       // Some graphics drivers cannot run every step of the model; the processor always can.
       console.warn(err);
-      processor = await load(false);
+      processor = await load(false, band);
       stems = await processor.separate(data.left, data.right);
     }
     const out = Object.fromEntries(Object.entries(stems).map(([name, s]) => [name, [s.left, s.right]]));

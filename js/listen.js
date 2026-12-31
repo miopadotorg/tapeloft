@@ -1,14 +1,64 @@
-// Listening to a song: its tempo, where its beats fall, and where a part is playing.
+// Listening to a song: its key, its tempo, where its beats and bars fall, and where a part is playing.
 import { makeFft, hann } from './dsp.js';
+import { beatGrid, toOnsets } from './beatgrid.js';
+import { RATE as KEY_RATE } from './keysense.js';
 
 const pause = () => new Promise((r) => setTimeout(r));
 const RATE = 11025;
 const HOP = 128;
 const LATE = 170; // samples between an onset showing in the curve and it sounding
 
-// Returns { bpm, firstBeat } with the first beat in seconds, or null when there is no steady beat.
-export async function findBeat(buffer) {
-  const data = await lowRate(buffer);
+let worker = null;
+let queue = Promise.resolve();
+
+// One question at a time for the worker, which keeps its model for the next one.
+function ask(message, onProgress = () => {}) {
+  const answer = queue.then(() => new Promise((resolve, reject) => {
+    worker ||= new Worker(new URL('./ai/fast/beats-worker.js', import.meta.url), { type: 'module' });
+    const fail = (text) => { worker?.terminate(); worker = null; reject(new Error(text)); };
+    worker.onerror = (e) => fail(e.message || 'The listener could not start.');
+    worker.onmessage = ({ data }) => {
+      if (data.type === 'progress') onProgress(data.progress);
+      else if (data.type === 'done') resolve(data);
+      else fail(data.message);
+    };
+    worker.postMessage(message, [message.sound.buffer]);
+  }));
+  queue = answer.catch(() => {});
+  return answer;
+}
+
+export function stopListening() {
+  worker?.terminate();
+  worker = null;
+  queue = Promise.resolve();
+}
+
+// Returns { bpm, firstBeat, firstBar, beatsPerBar, steady }, with times in seconds, or null when
+// there is no clear beat.
+export async function findBeat(buffer, onProgress) {
+  let heard;
+  const sound = await lowRate([buffer], 22050);
+  try {
+    heard = await ask({ type: 'beats', sound: sound.slice() }, onProgress);
+  } catch (err) {
+    console.warn(err);
+    const beat = await beatByRules(buffer);
+    return beat && { ...beat, firstBar: beat.firstBeat, beatsPerBar: 4, steady: true };
+  }
+  const grid = beatGrid(heard.beats, heard.bars);
+  return grid && toOnsets(grid, sound, 22050);
+}
+
+// The likeliest keys of these sounds together, best first: [{ root, scale, sure }]. Leave the drums
+// out where they are apart: a kick has a pitch that is in no key.
+export async function findKeys(buffers) {
+  return (await ask({ type: 'key', sound: await lowRate(buffers, KEY_RATE) })).keys;
+}
+
+// Without the model: by when most sound starts.
+async function beatByRules(buffer) {
+  const data = await lowRate([buffer], RATE);
   // Three minutes from the middle is plenty, and keeps this quick.
   const most = 180 * RATE;
   const from = Math.max(0, Math.floor((data.length - most) / 2));
@@ -17,13 +67,16 @@ export async function findBeat(buffer) {
   return beat && { bpm: beat.bpm, firstBeat: (from / RATE + beat.first) % (60 / beat.bpm) };
 }
 
-// One channel at a low rate, which is all that a beat needs.
-async function lowRate(buffer) {
-  const ctx = new OfflineAudioContext(1, Math.max(1, Math.ceil(buffer.duration * RATE)), RATE);
-  const source = ctx.createBufferSource();
-  source.buffer = buffer;
-  source.connect(ctx.destination);
-  source.start();
+// Sounds together in one channel at a low rate.
+async function lowRate(buffers, rate) {
+  const length = Math.max(...buffers.map((b) => b.duration));
+  const ctx = new OfflineAudioContext(1, Math.max(1, Math.ceil(length * rate)), rate);
+  for (const buffer of buffers) {
+    const source = ctx.createBufferSource();
+    source.buffer = buffer;
+    source.connect(ctx.destination);
+    source.start();
+  }
   return (await ctx.startRendering()).getChannelData(0);
 }
 

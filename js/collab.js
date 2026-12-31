@@ -186,7 +186,7 @@ async function fetchAudio(s) {
 }
 
 // ---- Applying changes to the song on screen ----
-const TIMING = new Set(['bpm', 'sig', 'swing', 'start', 'offset', 'dur', 'length', 'pattern', 'audioId', 'gain', 'fadeIn', 'fadeOut']);
+const TIMING = new Set(['bpm', 'sig', 'swing', 'start', 'offset', 'dur', 'length', 'pattern', 'audioId', 'gain', 'fadeIn', 'fadeOut', 'arp', 'on', 'rate', 'octaves']);
 function applyToScreen(ops) {
   if (!ops.length) return;
   apply(app.project, ops);

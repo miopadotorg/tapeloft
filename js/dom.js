@@ -35,12 +35,15 @@ export function drag(event, onMove, onUp) {
   addEventListener('pointercancel', up);
 }
 
-export function toast(message) {
+// `choices` are buttons beside the message: [[label, what it does]].
+export function toast(message, choices = []) {
   const el = $('#toast');
   el.textContent = message;
+  const hide = () => { el.hidden = true; };
+  el.append(...choices.map(([label, fn]) => h('button', { class: 'pill', onclick: () => { hide(); fn(); } }, label)));
   el.hidden = false;
   clearTimeout(toast.timer);
-  toast.timer = setTimeout(() => { el.hidden = true; }, 4500);
+  toast.timer = setTimeout(hide, choices.length ? 15000 : 4500);
 }
 
 export function modal(title, ...content) {

@@ -1,7 +1,7 @@
 // The AI tools, end to end. It downloads real models (about 350 MB), so it is separate from the rest.
 //   node tests/ai.mjs
 // Where the CDN cannot be reached, AI_MODULES points at a node_modules folder holding
-// onnxruntime-web, @magenta/music and @huggingface/transformers, and AI_MODEL at the Demucs file.
+// onnxruntime-web, @magenta/music and @huggingface/transformers, AI_MODEL at the Demucs file and AI_BAND at the six-part one.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import http from 'node:http';
@@ -20,14 +20,18 @@ async function until(page, fn, arg, { timeout = 30000 } = {}) {
     await page.waitForTimeout(100);
   }
 }
-const { AI_MODULES, AI_MODEL, SHOTS } = process.env;
+const { AI_MODULES, AI_MODEL, AI_BAND, SHOTS } = process.env;
 const root = path.resolve(fileURLToPath(import.meta.url), '../..');
-const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' };
+const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.wasm': 'application/wasm' };
 const server = http.createServer((req, res) => {
   const name = new URL(req.url, 'http://x').pathname;
   if (name === '/__model.onnx' && AI_MODEL) {
     res.writeHead(200, { 'content-type': 'application/octet-stream', 'content-length': fs.statSync(AI_MODEL).size });
     return fs.createReadStream(AI_MODEL).pipe(res);
+  }
+  if (name === '/__band.onnx' && AI_BAND) {
+    res.writeHead(200, { 'content-type': 'application/octet-stream', 'content-length': fs.statSync(AI_BAND).size });
+    return fs.createReadStream(AI_BAND).pipe(res);
   }
   const file = path.join(root, name === '/' ? 'index.html' : name);
   if (!file.startsWith(root) || !fs.existsSync(file)) { res.writeHead(404); return res.end(); }
@@ -51,7 +55,7 @@ if (AI_MODULES) {
 if (AI_MODEL) {
   await context.route('**/js/ai/sources.js', (r) => r.fulfill({
     contentType: 'text/javascript',
-    body: fs.readFileSync(path.join(root, 'js/ai/sources.js'), 'utf8').replace(/export const DEMUCS = .*;/, `export const DEMUCS = '${url}__model.onnx';`)
+    body: fs.readFileSync(path.join(root, 'js/ai/sources.js'), 'utf8').replace(/export const DEMUCS = .*;/, `export const DEMUCS = '${url}__model.onnx';`).replace(/export const BAND = .*;/, (line) => (AI_BAND ? `export const BAND = '${url}__band.onnx';` : line))
   }));
 }
 
@@ -67,11 +71,12 @@ const shot = async (name) => { if (SHOTS) await page.screenshot({ path: path.joi
 
 // Splitter, through the screen.
 await openTool('splitter');
-assert.equal(await page.getAttribute('[data-method="ai"]', 'aria-pressed'), 'true');
+assert.equal(await page.getAttribute('[data-method="quick"]', 'aria-pressed'), 'true');
+await page.click('[data-method="ai"]');
 await page.click('#split-mix');
 await page.waitForSelector('#split-cancel');
 await page.waitForSelector('.stem', { timeout: 900000 });
-assert.match(await page.textContent('.splitter'), /Separated by the AI model/);
+assert.match(await page.textContent('.splitter'), /Separated with the big model/);
 await shot('ai-splitter');
 await close();
 ok('the AI model splits the open song');
@@ -102,10 +107,35 @@ const scores = await page.evaluate(async () => {
     for (let i = 0; i < length; i++) { signal += a[i] ** 2; error += (a[i] - b[i]) ** 2; }
     return Math.round(10 * Math.log10(signal / error));
   };
-  return { drums: sdr(parts.Drums, stems[1]), bass: sdr(parts.Bass, stems[2]) };
+  return { drums: sdr(parts.Drums, stems.drums), bass: sdr(parts.Bass, stems.bass) };
 });
 assert.ok(scores.drums > 10 && scores.bass > 5, JSON.stringify(scores));
 ok(`drums ${scores.drums} dB and bass ${scores.bass} dB above the bleed`);
+
+// Guitar and piano on their own.
+const band = await page.evaluate(async () => {
+  const { renderMix } = await import('/js/engine.js');
+  const { newProject, newTrack, newNoteClip } = await import('/js/model.js');
+  const { aiSeparate } = await import('/js/ai/split.js');
+  const song = (which) => {
+    const p = newProject('Band');
+    p.bpm = 110;
+    const add = (sound, notes) => { if (!which || which === sound) { const t = newTrack(sound === 'rock' ? 'drum' : 'synth', p, { sound }); t.clips.push(newNoteClip(0, 4, notes)); p.tracks.push(t); } };
+    add('rock', Array.from({ length: 32 }, (_, i) => ({ p: [0, 3, 1, 3][i % 4], s: i / 2, d: 0.25, v: 0.9 })));
+    add('gm-electric_bass_finger', Array.from({ length: 16 }, (_, i) => ({ p: [33, 29, 36, 31][i >> 2], s: i, d: 0.9, v: 0.8 })));
+    add('gm-acoustic_guitar_steel', Array.from({ length: 32 }, (_, i) => ({ p: [57, 60, 64, 69, 53, 57, 60, 65, 60, 64, 67, 72, 55, 59, 62, 67][(i >> 3) * 4 + (i % 4)], s: i / 2, d: 0.6, v: 0.8 })));
+    return renderMix(p, new Map());
+  };
+  const [mix, guitar] = [await song(), await song('gm-acoustic_guitar_steel')];
+  const cut = new AudioBuffer({ length: 44100 * 8, numberOfChannels: 2, sampleRate: 44100 });
+  for (const ch of [0, 1]) cut.copyToChannel(mix.getChannelData(ch).subarray(0, cut.length), ch);
+  const stems = await aiSeparate(cut, () => {}, true);
+  const loud = (b) => Math.sqrt(b.getChannelData(0).reduce((s, v) => s + v * v, 0) / b.length);
+  return { names: Object.keys(stems).sort(), guitar: loud(stems.guitar), piano: loud(stems.piano), true: loud(guitar), finite: Number.isFinite(loud(stems.vocals)) };
+});
+assert.deepEqual(band.names, ['bass', 'drums', 'guitar', 'other', 'piano', 'vocals']);
+assert.ok(band.finite && band.guitar > 0.003, JSON.stringify(band));
+ok(`the six-part model hears a guitar (${band.guitar.toFixed(3)}, and ${band.piano.toFixed(3)} as piano)`);
 
 // SongStarter with the trained models.
 await openTool('songstarter');

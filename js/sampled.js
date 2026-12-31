@@ -1,4 +1,5 @@
-// Recorded instruments and drum kits from the FluidR3 soundfont by Frank Wen (MIT).
+// Recorded instruments and drum kits, from the FluidR3 soundfont by Frank Wen (MIT) and the
+// Versilian Community Sample Library (public domain).
 // The ones in BUNDLED and every drum kit ship with the app; the other instruments of General MIDI
 // are downloaded, at lower quality, the first time they are used.
 import { isHosted } from './files.js';
@@ -48,10 +49,57 @@ export const RECORDED = NAMES.map((file, i) => {
   };
 });
 
+// From the Versilian library: file, name, family, the synth that stands in, and whether it is held.
+const VERSILIAN = [
+  ['concert_grand', 'Concert grand', 'Piano', 'grand'], ['studio_grand', 'Studio grand', 'Piano', 'grand'],
+  ['knight_upright', 'Upright piano', 'Piano', 'grand'], ['old_upright', 'Old upright piano', 'Piano', 'grand'],
+  ['fm_piano', '80s FM piano', 'Piano', 'epiano'], ['fm_clavinet', '80s FM clav', 'Piano', 'clav'],
+  ['french_harpsichord', 'French harpsichord', 'Piano', 'harpsi'], ['flemish_harpsichord', 'Flemish harpsichord', 'Piano', 'harpsi'],
+  ['lute_harpsichord', 'Lute harpsichord', 'Piano', 'harpsi'],
+  ['pipe_organ', 'Pipe organ', 'Organ', 'church', 1], ['soft_pipe_organ', 'Soft pipe organ', 'Organ', 'church', 1],
+  ['renaissance_organ', 'Renaissance organ', 'Organ', 'church', 1],
+  ['blues_harmonica', 'Blues harmonica', 'Organ', 'harmonica', 1], ['chromatic_harmonica', 'Chromatic harmonica', 'Organ', 'harmonica', 1],
+  ['concert_harp', 'Concert harp', 'Strings', 'harp'], ['folk_harp', 'Folk harp', 'Strings', 'harp'],
+  ['bowed_psaltery', 'Bowed psaltery', 'Strings', 'violin', 1],
+  ['saxello', 'Saxello', 'Reed', 'sax', 1], ['jazz_tenor_sax', 'Jazz tenor sax', 'Reed', 'sax', 1],
+  ['soprano_recorder', 'Soprano recorder', 'Pipe', 'flute', 1], ['alto_recorder', 'Alto recorder', 'Pipe', 'flute', 1],
+  ['tenor_recorder', 'Tenor recorder', 'Pipe', 'flute', 1], ['bass_recorder', 'Bass recorder', 'Pipe', 'flute', 1],
+  ['clay_ocarina', 'Clay ocarina', 'Pipe', 'flute', 1],
+  ['concert_marimba', 'Concert marimba', 'Tuned percussion', 'marimba'], ['concert_xylophone', 'Concert xylophone', 'Tuned percussion', 'marimba'],
+  ['soft_vibraphone', 'Soft vibraphone', 'Tuned percussion', 'vibes'], ['bowed_vibraphone', 'Bowed vibraphone', 'Tuned percussion', 'vibes'],
+  ['orchestra_bells', 'Orchestra bells', 'Tuned percussion', 'music-box'], ['hand_chimes', 'Hand chimes', 'Tuned percussion', 'vibes'],
+  ['church_bells', 'Tubular church bells', 'Tuned percussion', 'bell'], ['wine_glasses', 'Wine glasses', 'Tuned percussion', 'glide-pad', 1],
+  ['dan_tranh', 'Đàn tranh', 'World', 'koto'], ['dan_tranh_tremolo', 'Đàn tranh tremolo', 'World', 'koto'],
+  ['plucked_psaltery', 'Plucked psaltery', 'World', 'koto'], ['strumstick', 'Strumstick', 'World', 'banjo'],
+  ['kenyan_kalimba', 'Kenyan kalimba', 'World', 'kalimba'], ['tanzanian_kalimba', 'Tanzanian kalimba', 'World', 'kalimba'],
+  ['mbira', 'Mbira', 'World', 'kalimba'], ['deep_mbira', 'Deep mbira', 'World', 'kalimba'], ['nyunga_nyunga', 'Nyunga nyunga', 'World', 'kalimba'],
+  ['balafon', 'Balafon', 'World', 'marimba'], ['soft_balafon', 'Soft balafon', 'World', 'marimba']
+];
+for (const [file, name, family, stand, held] of VERSILIAN) {
+  BUNDLED.add(file);
+  RECORDED.push({ id: `vs-${file}`, file, stand, group: `Recorded · ${family}`, name, held: !!held });
+}
+
 const banks = new Map(); // file -> { notes: Map(midi -> AudioBuffer), scale }
 const loading = new Map();
 
-export const bankOf = (file) => banks.get(file);
+// Decoded, an instrument takes some 30 MB, so only the open song's and the ones used last are kept.
+const KEPT = 10;
+let needed = new Set();
+export function bankOf(file) {
+  const bank = banks.get(file);
+  // The most recently used is last.
+  if (bank) { banks.delete(file); banks.set(file, bank); }
+  return bank;
+}
+function makeRoom() {
+  for (const file of [...banks.keys()]) {
+    if (banks.size <= KEPT) return;
+    if (needed.has(file)) continue;
+    banks.delete(file);
+    loading.delete(file);
+  }
+}
 // The copy inside claude.ai may not download anything, so only the bundled recordings work there.
 export const reachable = (file) => BUNDLED.has(file) || !isHosted();
 // Whether to offer a sound at all in this copy of the app.
@@ -113,6 +161,7 @@ export function loadRecorded(id) {
       }
       if (!notes.size) throw new Error('the recording is empty');
       banks.set(file, { notes, scale: 1 / (peak || 1) });
+      makeRoom();
     })().catch((err) => { loading.delete(file); throw err; }));
   }
   return loading.get(file);
@@ -122,7 +171,8 @@ export function loadRecorded(id) {
 export const KIT_RECORDINGS = {
   studio: { bank: 'standard' }, boom: { bank: 'tr808', rate: 0.9 }, lofi: { bank: 'jazz', rate: 0.96, lowpass: 7500 },
   eight: { bank: 'tr808' }, trap: { bank: 'electronic', lanes: { 0: ['tr808', 0.85] } }, house: { bank: 'electronic' },
-  rock: { bank: 'power' }, tight: { bank: 'room', rate: 1.06 }, soft: { bank: 'brush' }, deep: { bank: 'tr808', rate: 0.8 }
+  rock: { bank: 'power' }, tight: { bank: 'room', rate: 1.06 }, soft: { bank: 'brush' }, deep: { bank: 'tr808', rate: 0.8 },
+  hands: { bank: 'hands' }, latin: { bank: 'latin' }, darbuka: { bank: 'darbuka' }, orchestra: { bank: 'orchestra' }
 };
 const kits = new Map(); // name -> [{ buffer, peak }] by lane
 export const kitOf = (name) => kits.get(name);
@@ -154,7 +204,8 @@ export function loadKit(id) {
 // Load every recorded instrument and drum kit a song uses. Resolves with the names that could not be loaded.
 export async function loadSounds(project) {
   await Promise.allSettled(project.tracks.filter((t) => t.type === 'drum').map((t) => loadKit(t.sound)));
-  const ids = [...new Set(project.tracks.filter((t) => t.type === 'synth' && t.sound.startsWith('gm-')).map((t) => t.sound))];
+  const ids = [...new Set(project.tracks.filter((t) => t.type === 'synth' && RECORDED.some((s) => s.id === t.sound)).map((t) => t.sound))];
+  needed = new Set(ids.map((id) => RECORDED.find((s) => s.id === id).file));
   const results = await Promise.allSettled(ids.map(loadRecorded));
   return ids.filter((_, i) => results[i].status === 'rejected').map((id) => RECORDED.find((s) => s.id === id)?.name || id);
 }

@@ -64,7 +64,42 @@ export const PRESETS = {
   kalimba: { name: 'Kalimba', group: 'Mallets', fm: { ratio: 6.27, index: 0.9, decay: 0.15 }, waves: [['sine', 0, 1]], env: [0.001, 0.8, 0, 0.35], gain: 0.38 },
   gamelan: { name: 'Gamelan', group: 'Mallets', fm: { ratio: 2.76, index: 1.8, decay: 0.9 }, waves: [['sine', 0, 0.9], ['sine', -7, 0.5]], env: [0.001, 2, 0, 1.2], gain: 0.24 },
   steel: { name: 'Steel pan', group: 'Mallets', fm: { ratio: 2.0, index: 1.2, decay: 0.25 }, waves: [['sine', 0, 1], ['triangle', 1200, 0.2]], env: [0.002, 0.9, 0, 0.5], gain: 0.3 },
-  'music-box': { name: 'Music box', group: 'Mallets', fm: { ratio: 4.01, index: 0.7, decay: 0.4 }, waves: [['sine', 1200, 1]], env: [0.001, 1.4, 0, 0.9], gain: 0.24 }
+  'music-box': { name: 'Music box', group: 'Mallets', fm: { ratio: 4.01, index: 0.7, decay: 0.4 }, waves: [['sine', 1200, 1]], env: [0.001, 1.4, 0, 0.9], gain: 0.24 },
+
+  // `modes` are the separate tones of a struck object: how high above the note, how loud, how long.
+  saron: { name: 'Saron', group: 'Indonesian', modes: [[1, 1, 2.6], [2.71, 0.4, 0.9], [5.15, 0.22, 0.35], [8.4, 0.1, 0.12]], env: [0.001, 2.6, 0, 0.4], gain: 0.34 },
+  peking: { name: 'Saron peking', group: 'Indonesian', modes: [[2, 1, 1.6], [5.42, 0.36, 0.5], [10.3, 0.18, 0.18]], env: [0.001, 1.6, 0, 0.3], gain: 0.3 },
+  demung: { name: 'Demung', group: 'Indonesian', modes: [[0.5, 1, 3.4], [1.36, 0.42, 1.1], [2.6, 0.24, 0.4], [4.2, 0.1, 0.14]], env: [0.001, 3.4, 0, 0.5], gain: 0.4 },
+  gender: { name: 'Gendèr', group: 'Indonesian', modes: [[1, 0.7, 3.8], [1.006, 0.6, 3.8], [2.76, 0.12, 0.5], [5.4, 0.05, 0.15]], env: [0.004, 3.8, 0, 0.7], gain: 0.4 },
+  slenthem: { name: 'Slenthem', group: 'Indonesian', modes: [[0.5, 1, 4.5], [0.503, 0.6, 4.5], [1.38, 0.1, 0.5]], env: [0.006, 4.5, 0, 0.8], gain: 0.48 },
+  gangsa: { name: 'Gangsa Bali', group: 'Indonesian', modes: [[1, 0.8, 1.9], [1.014, 0.8, 1.9], [2.74, 0.5, 0.8], [2.78, 0.4, 0.8], [5.3, 0.3, 0.3], [8.7, 0.15, 0.1]], env: [0.001, 1.9, 0, 0.12], gain: 0.27 },
+  bonang: { name: 'Bonang', group: 'Indonesian', modes: [[1, 1, 1.5], [1.52, 0.42, 0.8], [2.34, 0.3, 0.5], [3.1, 0.24, 0.3], [4.6, 0.1, 0.14]], env: [0.001, 1.5, 0, 0.4], gain: 0.36 },
+  kenong: { name: 'Kenong', group: 'Indonesian', modes: [[1, 1, 3.2], [1.004, 0.4, 3.2], [2.02, 0.4, 1.4], [2.9, 0.2, 0.7], [4.3, 0.12, 0.3]], env: [0.002, 3.2, 0, 0.9], gain: 0.36 },
+  gong: { name: 'Gong ageng', group: 'Indonesian', modes: [[0.25, 1, 7], [0.2525, 0.9, 7], [0.5, 0.6, 5], [0.76, 0.35, 3], [1.12, 0.22, 2], [1.61, 0.15, 1.4], [2.3, 0.08, 0.8]], env: [0.012, 7, 0, 2.5], gain: 0.42 },
+  angklung: { name: 'Angklung', group: 'Indonesian', modes: [[1, 1, Infinity], [2, 0.75, Infinity], [3.98, 0.12, Infinity]], rattle: 9.5, env: [0.02, 0.4, 0.9, 0.25], gain: 0.34 },
+  kolintang: { name: 'Kolintang', group: 'Indonesian', modes: [[1, 1, 0.7], [3.94, 0.34, 0.2], [9.2, 0.12, 0.06]], env: [0.001, 0.7, 0, 0.25], gain: 0.42 },
+  jegog: { name: 'Jegog bamboo', group: 'Indonesian', modes: [[0.5, 1, 0.9], [1.42, 0.3, 0.2], [2.9, 0.16, 0.08]], env: [0.001, 0.9, 0, 0.25], gain: 0.5 },
+  sasando: { name: 'Sasando', group: 'Indonesian', waves: [['triangle', -4, 0.6], ['triangle', 5, 0.5], ['sine', 1200, 0.25]], env: [0.001, 1.8, 0, 0.6], filter: [5600, 2, 1700, 0.4], gain: 0.34 },
+  kacapi: { name: 'Kacapi', group: 'Indonesian', waves: [['sawtooth', 0, 0.4], ['triangle', 0, 0.6]], env: [0.001, 1.3, 0, 0.35], filter: [6000, 3, 1300, 0.2], gain: 0.32 },
+  rebab: { name: 'Rebab', group: 'Indonesian', waves: [['sawtooth', 0, 0.6], ['square', 0, 0.2]], env: [0.1, 0.4, 0.85, 0.16], filter: [2300, 5], vibrato: [5.9, 24], gain: 0.2 },
+
+  handpan: { name: 'Handpan', group: 'Mallets', modes: [[1, 1, 2.2], [2, 0.55, 1.5], [3, 0.3, 1], [5.1, 0.05, 0.2]], env: [0.002, 2.2, 0, 0.8], gain: 0.36 },
+  'singing-bowl': { name: 'Singing bowl', group: 'Mallets', modes: [[1, 0.8, 6], [1.005, 0.7, 6], [2.77, 0.4, 3.5], [2.785, 0.3, 3.5], [5.2, 0.15, 1.6]], env: [0.01, 6, 0, 2.5], gain: 0.3 },
+  'temple-bell': { name: 'Temple bell', group: 'Mallets', modes: [[0.5, 0.6, 4.5], [1, 1, 3.6], [1.19, 0.5, 2.6], [1.5, 0.3, 2], [2, 0.5, 1.8], [2.66, 0.2, 0.8]], env: [0.002, 4.5, 0, 2], gain: 0.27 },
+  'log-drum': { name: 'Log drum', group: 'Bass', modes: [[1, 1, 0.55], [2.02, 0.35, 0.12], [3.4, 0.14, 0.05]], env: [0.002, 0.55, 0, 0.12], gain: 0.6 },
+
+  'dx-bass': { name: 'FM bass', group: 'Bass', fm: { ratio: 1, index: 3.4, decay: 0.18 }, waves: [['sine', 0, 1]], env: [0.001, 0.7, 0.3, 0.08], gain: 0.42 },
+  growl: { name: 'Growl bass', group: 'Bass', fm: { ratio: 0.5, index: 2.6, decay: 1.4 }, waves: [['sawtooth', 0, 0.5]], env: [0.006, 0.4, 0.85, 0.09], filter: [1500, 7], vibrato: [5.4, 12], gain: 0.26 },
+  donk: { name: 'Donk bass', group: 'Bass', fm: { ratio: 2, index: 4.5, decay: 0.07 }, waves: [['sine', 0, 1]], env: [0.001, 0.32, 0, 0.06], gain: 0.5 },
+  'hyper-lead': { name: 'Hyper lead', group: 'Synth', waves: [['sawtooth', -28, 0.3], ['sawtooth', 0, 0.35], ['sawtooth', 28, 0.3], ['square', 1200, 0.2]], env: [0.004, 0.25, 0.75, 0.12], filter: [7800, 1], gain: 0.16 },
+  'fm-stab': { name: 'FM stab', group: 'Synth', fm: { ratio: 3, index: 2.2, decay: 0.12 }, waves: [['sine', 0, 0.7], ['sine', 700, 0.4]], env: [0.001, 0.4, 0, 0.12], gain: 0.28 },
+  'whistle-lead': { name: 'Whistle lead', group: 'Synth', waves: [['sine', 0, 1]], env: [0.025, 0.2, 0.9, 0.09], vibrato: [5.6, 17], gain: 0.32 },
+  'phonk-bell': { name: 'Phonk cowbell', group: 'Synth', waves: [['square', 0, 0.45], ['square', 684, 0.4]], env: [0.001, 0.38, 0, 0.08], filter: [5200, 3, 2100, 0.12], gain: 0.2 },
+  'vapor-keys': { name: 'Vapor keys', group: 'Keys', fm: { ratio: 2, index: 0.8, decay: 0.9 }, waves: [['sine', -11, 0.6], ['sine', 11, 0.6]], env: [0.006, 1.8, 0.2, 0.6], vibrato: [3.2, 9], gain: 0.28 },
+  'swell-pad': { name: 'Swell pad', group: 'Pads', waves: [['sawtooth', -16, 0.3], ['sawtooth', 0, 0.3], ['sawtooth', 16, 0.3], ['sawtooth', 700, 0.15]], env: [1.2, 1.5, 0.9, 1.4], filter: [500, 2, 2600, 1.6], gain: 0.2 },
+  'fifth-pad': { name: 'Fifths pad', group: 'Pads', waves: [['triangle', -7, 0.5], ['triangle', 702, 0.4], ['sawtooth', 5, 0.15]], env: [0.5, 1, 0.85, 1.1], filter: [2200, 1], gain: 0.24 },
+  erhu: { name: 'Erhu', group: 'Strings', waves: [['sawtooth', 0, 0.7]], env: [0.07, 0.3, 0.88, 0.14], filter: [2900, 6], vibrato: [6, 26], gain: 0.18 },
+  oud: { name: 'Oud', group: 'Guitar', waves: [['sawtooth', 0, 0.4], ['sawtooth', 5, 0.4]], env: [0.001, 0.9, 0, 0.2], filter: [3000, 3, 700, 0.2], gain: 0.3 }
 };
 
 // Each recorded instrument borrows a synth, which plays until its recording has loaded.
@@ -83,8 +118,13 @@ export const KITS = {
   tight: { name: 'Tight kit', kick: [200, 60, 0.14], snare: [260, 0.09], hat: 11000, tone: 1 },
   soft: { name: 'Brush kit', kick: [100, 45, 0.3], snare: [140, 0.34], hat: 4200, tone: 0.45 },
   deep: { name: 'Sub kit', kick: [90, 30, 1.4], snare: [130, 0.2], hat: 6800, tone: 0.65 },
-  kendang: { name: 'Kendang kit', kick: [210, 85, 0.3], snare: [330, 0.08], hat: 3600, tone: 0.9 }
+  kendang: { name: 'Kendang kit', kick: [210, 85, 0.3], snare: [330, 0.08], hat: 3600, tone: 0.9 },
+  hands: { name: 'Cajon & hands kit', kick: [120, 60, 0.2], snare: [220, 0.1], hat: 9000, tone: 0.9, lanes: ['Cajon low', 'Cajon slap', 'Claps', 'Small shaker', 'Tambourine', 'Conga', 'Bongo', 'Big shaker', 'Cymbal'] },
+  latin: { name: 'Latin percussion', kick: [150, 90, 0.2], snare: [300, 0.08], hat: 7000, tone: 1.1, lanes: ['Conga muted', 'Low bongo', 'Claves', 'Cowbell muted', 'Cowbell', 'Conga', 'Quinto', 'Shaker', 'Agogo'] },
+  darbuka: { name: 'Darbuka kit', kick: [170, 95, 0.2], snare: [420, 0.06], hat: 8000, tone: 1.1, lanes: ['Doum', 'Tek', 'Clap', 'Tambourine', 'Tambourine shake', 'Frame drum', 'Darbuka slap', 'Shaker', 'Finger cymbals'] },
+  orchestra: { name: 'Orchestra kit', kick: [90, 45, 0.7], snare: [190, 0.2], hat: 7000, tone: 0.9, lanes: ['Bass drum', 'Snare', 'Woodblock', 'Closed hat', 'Open hat', 'Low tom', 'High tom', 'Sleigh bells', 'Clash cymbals'] }
 };
+export const laneNames = (kit) => KITS[kit]?.lanes || DRUM_LANES;
 
 export const midiHz = (m) => 440 * 2 ** ((m - 69) / 12);
 
@@ -137,7 +177,27 @@ export function voice(ctx, out, presetId, midi, time, vel = 0.8) {
     src.connect(dest);
     sources.push(src);
   }
-  for (const [type, cents, level] of p.waves) {
+  if (p.rattle) {
+    // Shaken bamboo: the tone comes and goes, never quite evenly.
+    const shake = ctx.createGain();
+    shake.gain.value = 0.55;
+    for (const [hz, depth] of [[p.rattle, 0.35], [p.rattle * 0.62, 0.14]]) {
+      const g = ctx.createGain();
+      g.gain.value = depth;
+      osc('sine', hz, 0).connect(g).connect(shake.gain);
+    }
+    shake.connect(dest);
+    dest = shake;
+  }
+  for (const [ratio, level, seconds] of p.modes || []) {
+    if (freq * ratio > ctx.sampleRate * 0.45) continue;
+    const g = ctx.createGain();
+    // Harder strokes sound brighter, and high tones die away sooner.
+    g.gain.setValueAtTime(ratio > 1.1 ? level * (0.4 + 0.75 * vel) : level, time);
+    if (seconds < Infinity) g.gain.setTargetAtTime(0, time + a, seconds / 4.5);
+    osc('sine', freq * ratio, 0).connect(g).connect(dest);
+  }
+  for (const [type, cents, level] of p.waves || []) {
     const o = osc(type, freq, cents);
     if (lfo) lfo.connect(o.detune);
     const g = ctx.createGain();

@@ -19,7 +19,7 @@ async function until(page, fn, arg, { timeout = 30000 } = {}) {
   }
 }
 const root = fileURLToPath(new URL('..', import.meta.url));
-const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' };
+const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.wasm': 'application/wasm' };
 const server = createServer(async (req, res) => {
   const path = normalize(decodeURIComponent(new URL(req.url, 'http://x').pathname));
   try {
@@ -333,7 +333,7 @@ await closeDialog();
 step('24 ready-made beats');
 
 await openTool('splitter');
-// The quick split needs no download; the AI model has its own test (ai.mjs).
+// The fast split comes with the app; the big models have their own test (ai.mjs).
 await page.click('[data-method="quick"]');
 await page.click('#split-mix');
 await page.waitForSelector('.stem', { timeout: 180000 });
@@ -345,9 +345,10 @@ await page.waitForFunction(() => !document.querySelector('#split-speed').disable
 await shot('splitter');
 const zip = await download('#split-download');
 assert.equal(zip.readUInt32LE(0), 0x04034b50);
-assert.equal(zip.readUInt16LE(zip.length - 22 + 10), 4);
+// Drums, bass and the rest: nobody sings in this song.
+assert.equal(zip.readUInt16LE(zip.length - 22 + 10), 3);
 await page.click('#split-open');
-await until(page, async () => (await import('/js/app.js')).app.project.tracks.length === 8, null, { timeout: 60000 });
+await until(page, async () => (await import('/js/app.js')).app.project.tracks.length === 7, null, { timeout: 60000 });
 step(`splitter: four stems, speed change, download (${(zip.length / 1e6).toFixed(1)} MB) and open in studio`);
 
 await openTool('publish');
@@ -435,16 +436,16 @@ step('tool screens fit a phone');
 
 const recorded = await page.evaluate(async () => {
   const { voice } = await import('/js/sound.js');
-  const { BUNDLED, loadRecorded, bankOf } = await import('/js/sampled.js');
+  const { BUNDLED, RECORDED, loadRecorded, bankOf } = await import('/js/sampled.js');
   const quiet = [];
   for (const file of BUNDLED) {
-    await loadRecorded(`gm-${file}`);
+    const { id, held } = RECORDED.find((r) => r.file === file);
+    await loadRecorded(id);
     const ctx = new OfflineAudioContext(1, 44100 * 5, 44100);
-    voice(ctx, ctx.destination, `gm-${file}`, 62, 0, 0.8).release(4.5);
+    voice(ctx, ctx.destination, id, 62, 0, 0.8).release(4.5);
     const d = (await ctx.startRendering()).getChannelData(0);
     const loudest = (a, b) => d.slice(a * 44100, b * 44100).reduce((m, v) => Math.max(m, Math.abs(v)), 0);
     // Held instruments must still be sounding after the recording itself has run out.
-    const held = ['violin', 'flute', 'cello', 'trumpet', 'alto_sax', 'choir_aahs', 'string_ensemble_1', 'drawbar_organ', 'pan_flute'].includes(file);
     if (!bankOf(file) || loudest(0, 1) < 0.03 || loudest(0, 1) > 0.7 || (held && loudest(3.5, 4.4) < 0.02)) quiet.push(file);
   }
   return { count: BUNDLED.size, quiet };

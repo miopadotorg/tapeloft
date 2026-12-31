@@ -1,5 +1,29 @@
 # Changelog
 
+## 1.7
+
+Splitter:
+
+- **Fast** is now a trained model that comes with the app. It works offline, on phones and in the copy inside claude.ai, and leaves far less of the parts in each other. The old way is only used where the model cannot run
+- **+ Guitar, piano** and **Everything** (9 parts) with a second downloaded model
+- Bars line up, not just beats: a trained model finds the first beat of the bar, and 3/4 songs. It says so when a song's tempo moves
+- Finds the key. When it is not sure it asks, with the two likeliest as buttons
+- **Also write the notes** turns every part into an instrument or drum track you can edit
+
+New:
+
+- 43 more recorded instruments: grand and upright pianos, harps, harpsichords, pipe organs, recorders, harmonicas, saxophones, kalimbas and mbiras, balafon, đàn tranh, bells
+- 31 more synths, 15 of them Indonesian: saron, peking, demung, gendèr, slenthem, gangsa, bonang, kenong, gong ageng, angklung, kolintang, jegog, sasando, kacapi, rebab
+- 4 more drum kits: cajon and hands, Latin percussion, darbuka, orchestra. Their pads show what they really are
+- **Arpeggiator** with seven patterns, speed, octaves, note length and swing, for playing and for clips
+- **Humanize** in the piano roll and drum grid
+- 9 more AutoPitch styles, and a **Spatial** mastering preset that widens the stereo
+
+Fixed:
+
+- Every recorded instrument you tried stayed in memory until the page was closed
+- Drum hits recorded slightly off the grid did not show in the drum grid
+
 ## 1.6
 
 - MP4, MOV and WebM videos import as sound only, everywhere a sound can be chosen

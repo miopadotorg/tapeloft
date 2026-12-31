@@ -1,6 +1,6 @@
 # Tapeloft
 
-Version 1.6. See [CHANGELOG.md](CHANGELOG.md).
+Version 1.7. See [CHANGELOG.md](CHANGELOG.md).
 
 A multitrack music studio that runs in the browser: an original alternative to online studios such as BandLab. It is a static site with no build step. An optional small server shares it over your Wi-Fi.
 
@@ -28,14 +28,14 @@ Open the hosted address, then **Settings > Test microphone**. It records four se
 ## What it does
 
 - **Studio:** multitrack timeline with drum, sampler, instrument and audio tracks; move, trim, split, duplicate, merge and loop clips; volume, pan and filter automation
-- **Instruments:** 128 recorded instruments (General MIDI), 57 synths and 11 drum kits, a 16-pad sampler, a drum step grid with patterns A to H and swing, a piano roll, computer keyboard and MIDI
+- **Instruments:** 171 recorded instruments, 88 synths (15 of them Indonesian) and 15 drum kits, an arpeggiator, a 16-pad sampler, a drum step grid with patterns A to H and swing, a piano roll with quantize and humanize, computer keyboard and MIDI
 - **Recording:** microphone takes; with the loop on, every pass is kept and you pick the best bar from each
 - **Audio tools:** gain, normalize, reverse, transpose, time stretch, fades and denoise
-- **Voice:** AutoPitch styles, a note-by-note pitch editor (one voice at a time), voice changer, harmonizer (as new tracks), voice cleaner, audio to MIDI (single lines or chords) and a voice trainer
+- **Voice:** 17 AutoPitch styles, a note-by-note pitch editor (one voice at a time), voice changer, harmonizer (as new tracks), voice cleaner, audio to MIDI (single lines or chords) and a voice trainer
 - **Mixing:** 14 effects including de-esser, noise gate and One Knob; 30 presets and your own; a preset maker that reads a short description; mixer and AutoMix
-- **Mastering:** 10 presets, intensity, three-band EQ, reference matching and A/B
+- **Mastering:** 11 presets, intensity, three-band EQ, reference matching and A/B
 - **Ideas:** SongStarter and 24 ready-made beats in eight styles, loops, one-shots, a live looper, tuner and metronome
-- **Splitter:** a song or the sound of a video into 2, 4 or 7 parts (lead and backing vocals, kick, snare, cymbals, bass, the rest), by AI model or a quick split, with mute, solo, speed, pitch, loop and download. It can also work by itself: one tap or every import goes straight to tracks, with the tempo found
+- **Splitter:** a song or the sound of a video into 2 to 9 parts (lead and backing vocals, kick, snare, cymbals, bass, guitar, piano, the rest), with mute, solo, speed, pitch, loop and download. It can also work by itself: one tap or every import goes straight to tracks, with the tempo, bars and key found, and if you like with every part written as notes
 - **Video files:** MP4, MOV and WebM import as sound only; the picture is never loaded from an ordinary MP4 or MOV
 - **Publish:** cover art, share, a video (of the cover art, or of your own footage from a file or the camera), and a release package (WAV, 3000 px cover, details) for a distributor
 - Export to MP3, WAV or a project file. Import audio, MIDI and project files.
@@ -44,25 +44,43 @@ Songs are saved in the browser. Clearing site data deletes them, so export a pro
 
 ### AI tools
 
-Three tools can use trained models. They run in the browser on your own device; no audio or text is sent anywhere. Each downloads only when you first choose it.
+These tools use trained models. They run in the browser on your own device; no audio or text is sent anywhere. A model that is downloaded is only fetched when you first choose it.
 
 | Tool | Model | Download | Without it |
 | --- | --- | --- | --- |
-| Splitter | Hybrid Transformer Demucs | about 172 MB, plus runtime | Quick split: seconds, but much more bleed |
+| Splitter, Fast | Spleeter, four parts | comes with the app (40 MB) | Rules: much more bleed |
+| Splitter, Best | Hybrid Transformer Demucs | about 172 MB, plus runtime | Fast |
+| Splitter with guitar and piano | the six-part Demucs | about 130 MB, plus runtime | not available |
+| Beats, bars and tempo | Beat This! (small) | comes with the app (2 MB) | Rules |
+| Key | a small table trained for Tapeloft | in the code | none |
+| Audio to MIDI, chords | Basic Pitch | comes with the app | one note at a time |
 | SongStarter | Magenta: melody over chords, and drums | about 20 MB | Musical rules |
 | Describe a sound | Multilingual sentence model, chooses among 20 sounds | about 135 MB | Keywords (English and Indonesian) |
 
-- The splitter is slow without a graphics card. In testing, on a 4-core computer, it took about four times the length of the song. A phone is slower still and may run out of memory.
-- In testing with parts whose true sound was known, the AI splitter left 10 to 18 dB less bleed than the quick split. That was on synthesized parts and one spoken voice, not on commercial songs.
+How well they do, measured on real recordings by others (none of them are in the app):
+
+| Splitter, 12 songs from the test part of MUSDB18, 45 s each | Vocals | Drums | Bass | The rest |
+| --- | --- | --- | --- | --- |
+| Before 1.7 (rules) | 2.3 dB | 3.2 dB | 1.4 dB | 1.2 dB |
+| Fast | 8.1 dB | 6.6 dB | 4.7 dB | 4.6 dB |
+| Guitar and piano model (first 20 s) | 9.8 dB | 9.3 dB | 8.8 dB | 5.6 dB |
+
+- These are medians of the signal-to-distortion ratio: higher is cleaner, and every 3 dB is half as much of the other parts.
+- Fast split a song of 4½ minutes in 68 seconds on a 4-core computer without a graphics card. The guitar and piano model took about four times the length of the song there. The time on graphics cards and phones has not been measured.
+- Fast needs up to 1 GB of memory on a phone, more for long songs. An old phone may close the page.
+- Lead and backing vocals: on eight real singers with harmonies made from their own voice, the lead came out at 11.8 dB and the backing at 5.9 dB when it was mixed to the sides. Mixed in the middle, backing vocals stay with the lead.
+- Tempo and beat, on 182 song clips in ten styles (GTZAN): the tempo was right on 84%, and on 98% counting double and half; the beat was in place on 85% and the first beat of the bar on 73%. For pop, disco and hip-hop the beat was in place on all of them, and the tempo right or double or half. Jazz, classical and blues are harder.
+- Key, on 926 songs with known keys, each time tested on songs left out of the training: right on 64%. The version in the app then learned from all 926. It is only set by itself when the app is more than half sure (56% of songs, 78% of those right); otherwise it asks. The right key was among the first two on 79%.
+- Written notes are a starting point: expect to correct some. Vocals are followed one voice at a time.
 - The AI SongStarter writes the melody and drum groove. Chords and bass line still come from rules.
 - Audio to MIDI's chord mode uses Basic Pitch, a small model that ships with the app, so there is nothing to download. It can add or miss notes, more so with drums or several instruments at once.
 - The voice tools, AutoMix and mastering are signal processing, not AI.
 
 ### Recorded instruments and drums
 
-20 common instruments and all the drum machine kits ship with the app (`samples/`, about 11 MB), rendered from the FluidR3 soundfont by `tools/build-samples.py`. The other 108 instruments download from GitHub, at lower quality, the first time they are used, and a synth stands in until they arrive. The kendang kit is synthesized.
+63 instruments and all the drum machine kits ship with the app (`samples/`, about 31 MB; each is only loaded when used). 20 instruments and seven kits are rendered from the FluidR3 soundfont by `tools/build-samples.py`; 43 instruments and four kits are real recordings from the Versilian Community Sample Library, tuned and trimmed by `tools/build-more-samples.py`. The other 108 instruments download from GitHub, at lower quality, the first time they are used, and a synth stands in until they arrive. The kendang kit and the Indonesian instruments are synthesized.
 
-This is a free general-purpose soundfont. It does not match the large commercial libraries of studios such as BandLab.
+These are free libraries with one recording for every third note or so, at one loudness. They do not match the large commercial libraries of studios such as BandLab.
 
 ### Playback
 
@@ -142,7 +160,9 @@ Delivery to streaming services and royalty payments, paid plans, paid promotion,
 ## Credits
 
 - Recorded instruments and drum kits: FluidR3 GM soundfont by Frank Wen. The files in `samples/` are under its MIT licence (see `samples/LICENSE.txt`); the instruments downloaded on demand come from [midi-js-soundfonts](https://github.com/gleitz/midi-js-soundfonts), [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/).
-- AI splitter: [Demucs](https://github.com/facebookresearch/demucs) (MIT), with code from [demucs-web](https://github.com/timcsy/demucs-web) (MIT) in `js/ai/demucs/`, run by [ONNX Runtime](https://onnxruntime.ai) (MIT).
+- More recorded instruments and kits: [Versilian Community Sample Library](https://github.com/sgossner/VCSL) by Versilian Studios, public domain (CC0).
+- Fast splitter: [Spleeter](https://github.com/deezer/spleeter) by Deezer (MIT), converted by `tools/build-splitter.py`. Beats and bars: [Beat This!](https://github.com/CPJKU/beat_this) by the Institute of Computational Perception, JKU Linz (MIT), converted by `tools/build-beats.py`. See `js/ai/fast/LICENSE.txt`.
+- Best splitter: [Demucs](https://github.com/facebookresearch/demucs) (MIT), with code from [demucs-web](https://github.com/timcsy/demucs-web) (MIT) in `js/ai/demucs/`; the six-part model exported by [StemSplitio](https://huggingface.co/StemSplitio/htdemucs-6s-onnx) (MIT); run by [ONNX Runtime](https://onnxruntime.ai) (MIT).
 - Chords from audio: [Basic Pitch](https://github.com/spotify/basic-pitch-ts) and [TensorFlow.js](https://github.com/tensorflow/tfjs) (both Apache 2.0), in `js/ai/basic-pitch/`, rebuilt with `tools/build-basic-pitch.sh`.
 - AI SongStarter: [Magenta](https://github.com/magenta/magenta-js) (Apache 2.0).
 - Describe a sound: [Transformers.js](https://github.com/huggingface/transformers.js) with [paraphrase-multilingual-MiniLM-L12-v2](https://huggingface.co/sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2) (Apache 2.0).
@@ -161,7 +181,7 @@ node tests/smoke.mjs
 node tests/features.mjs
 ```
 
-`tests/ai.mjs` runs the three AI tools with their real models. It downloads a few hundred megabytes.
+`tests/ai.mjs` runs the downloaded AI tools with their real models. It downloads a few hundred megabytes.
 
 ```bash
 node tests/ai.mjs
@@ -177,6 +197,12 @@ node tests/playback.mjs
 
 ```bash
 node tests/media.mjs
+```
+
+`tests/sounds.mjs` plays every instrument and kit, and checks tuning, the arpeggiator, humanize, mastering and AutoPitch.
+
+```bash
+node tests/sounds.mjs
 ```
 
 `tests/wifi.mjs` starts the Wi-Fi server and uses it from two addresses, with no setup.

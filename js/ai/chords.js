@@ -6,10 +6,10 @@ let loading = null;
 
 function load() {
   loading ??= (async () => {
-    const [{ tf, BasicPitch, outputToNotesPoly, noteFramesToTime }, { MODEL, WEIGHTS }] =
-      await Promise.all([import('./basic-pitch/engine.js'), import('./basic-pitch/model.js')]);
+    const [{ tf, BasicPitch, outputToNotesPoly, noteFramesToTime }, { MODEL, WEIGHTS }, { start }] =
+      await Promise.all([import('./basic-pitch/engine.js'), import('./basic-pitch/model.js'), import('./fast/engine.js')]);
     // Without a graphics card it still works, only slower.
-    if (!await tf.setBackend('webgl').catch(() => false)) await tf.setBackend('cpu');
+    await start(true).catch(() => tf.setBackend('cpu'));
     await tf.ready();
     const weights = Uint8Array.from(atob(WEIGHTS), (c) => c.charCodeAt(0)).buffer;
     const model = await tf.loadGraphModel(tf.io.fromMemory({

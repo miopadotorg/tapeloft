@@ -1,7 +1,7 @@
 // Clip editors: drum step grid, piano roll and audio clip settings.
 import { BAR, clipBeats, uid, clamp, inKey } from './model.js';
 import { app, engine, buffers, begin, end, edit, track, clip, storeAudio } from './app.js';
-import { DRUM_LANES, PRESETS } from './sound.js';
+import { laneNames, PRESETS } from './sound.js';
 import { h, drag, slider, toast } from './dom.js';
 import { stretch, transpose, channelsOf, toBuffer } from './dsp.js';
 import { cleanNoise } from './pitch.js';
@@ -45,10 +45,20 @@ function lengthSelect(c) {
     ![1, 2, 4, 8].some((n) => n * BAR === c.pattern) && h('option', { value: c.pattern }, `${c.pattern} beats`)));
 }
 
+// Moves every note a little off the grid and changes how hard it is played, as a person would.
+export function humanize(c, random = Math.random) {
+  const about = (most) => (random() + random() - 1) * most; // small changes are likelier than big ones
+  for (const n of c.notes) {
+    n.s = Math.min(c.pattern - 0.05, Math.max(0, n.s + about(0.035)));
+    n.v = Math.min(1, Math.max(0.15, n.v + about(0.14)));
+  }
+}
+const humanizeButton = (c) => h('button', { class: 'btn', id: 'humanize', title: 'Small changes in timing and loudness', onclick: () => edit(() => humanize(c), { audio: true }) }, 'Humanize');
+
 function drumGrid(t, c) {
-  const lanes = t.type === 'sampler' ? t.pads.map((p, i) => `${i + 1} ${p.name}`) : DRUM_LANES;
+  const lanes = t.type === 'sampler' ? t.pads.map((p, i) => `${i + 1} ${p.name}`) : laneNames(t.sound);
   const steps = c.pattern * 4;
-  const find = (lane, i) => c.notes.find((n) => n.p === lane && Math.abs(n.s - i / 4) < 0.01);
+  const find = (lane, i) => c.notes.find((n) => n.p === lane && Math.abs(n.s - i / 4) < 0.1);
   let painting = null;
   const paint = (cell) => {
     const lane = Number(cell.dataset.lane);
@@ -96,6 +106,7 @@ function drumGrid(t, c) {
         type: 'range', id: 'swing', min: 0, max: 1, step: 0.05, value: app.project.swing, 'aria-label': 'Swing',
         oninput: (e) => { begin(); app.project.swing = Number(e.target.value); }, onchange: () => end({ audio: true, render: false })
       })),
+      humanizeButton(c),
       h('button', { class: 'btn', onclick: () => edit(() => { c.notes = []; }) }, 'Clear'),
       ...clipActions()),
     patternBar(t, c),
@@ -271,6 +282,7 @@ function pianoRoll(t, c) {
     h('div', { class: 'toolbar' }, lengthSelect(c),
       h('label', { class: 'field' }, 'Velocity', velocity),
       h('button', { class: 'btn', onclick: transform((n) => { const g = app.snap || 0.25; n.s = Math.min(c.pattern - g, Math.round(n.s / g) * g); }) }, 'Quantize'),
+      humanizeButton(c),
       h('button', { class: 'btn', onclick: octave(12) }, 'Octave up'),
       h('button', { class: 'btn', onclick: octave(-12) }, 'Octave down'),
       ...clipActions()),

@@ -66,6 +66,66 @@ export const AUTOPITCH = {
       return { buffer: blend([[main.buffer, 0.8], [down.buffer, 0.5]]), voiced: main.voiced };
     }
   },
+  soft: { name: 'Soft touch', text: 'Only what is clearly off', run: (b, key) => tune(b, key, 0.3, 0.08) },
+  velvet: { name: 'Velvet', text: 'In tune, with slow slides', run: (b, key) => tune(b, key, 1, 0.06) },
+  gospel: {
+    name: 'Gospel', text: 'Third and fifth above, octave below',
+    run: async (b, key) => {
+      const main = await tune(b, key, 0.85, 0.4);
+      const parts = [];
+      for (const [steps, level] of [[2, 0.4], [4, 0.34], [-7, 0.3]]) parts.push([(await harmony(b, key, steps)).buffer, level]);
+      return { buffer: blend([[main.buffer, 0.8], ...parts]), voiced: main.voiced };
+    }
+  },
+  fifths: {
+    name: 'Fifths', text: 'A fifth above and below',
+    run: async (b, key) => {
+      const main = await tune(b, key, 1, 0.7);
+      return { buffer: blend([[main.buffer, 0.8], [(await harmony(b, key, 4)).buffer, 0.4], [(await harmony(b, key, -3)).buffer, 0.4]]), voiced: main.voiced };
+    }
+  },
+  monks: {
+    name: 'Monks', text: 'Two low voices underneath',
+    run: async (b, key) => {
+      const main = await tune(b, key, 0.9, 0.5);
+      return { buffer: blend([[main.buffer, 0.55], [(await harmony(b, key, -7)).buffer, 0.6], [(await harmony(b, key, -10)).buffer, 0.35]]), voiced: main.voiced };
+    }
+  },
+  sky: {
+    name: 'Sky', text: 'High voices only',
+    run: async (b, key) => {
+      const up = await harmony(b, key, 7);
+      return { buffer: blend([[up.buffer, 0.75], [(await harmony(b, key, 9)).buffer, 0.3]]), voiced: up.voiced };
+    }
+  },
+  'tuned-phone': {
+    name: 'Tuned phone', text: 'Hard tune through a phone',
+    run: async (b, key) => {
+      const main = await tune(b, key, 1, 1);
+      return { buffer: await offline(main.buffer, (ctx, s) => band(ctx, s, 450, 3000)), voiced: main.voiced };
+    }
+  },
+  android: {
+    name: 'Android', text: 'Hard tune with a metallic edge',
+    run: async (b, key) => {
+      const main = await tune(b, key, 1, 1);
+      return { buffer: await offline(main.buffer, (ctx, s) => ring(ctx, s, 110, 0.35)), voiced: main.voiced };
+    }
+  },
+  crowd: {
+    name: 'Crowd', text: 'Many of you at once',
+    run: async (b, key) => {
+      const main = await tune(b, key, 0.6, 0.2);
+      // The same line a little late and a little out of tune, a few times over.
+      const others = [];
+      for (const [cents, late] of [[-14, 0.021], [11, 0.034], [-7, 0.047], [17, 0.012]]) {
+        const one = await transpose(main.buffer, cents / 100);
+        const shift = Math.round(late * b.sampleRate);
+        others.push([toBuffer(channelsOf(one).map((d) => { const o = new Float32Array(b.length); o.set(d.subarray(0, Math.max(0, b.length - shift)), Math.min(shift, b.length)); return o; }), b.sampleRate), 0.36]);
+      }
+      return { buffer: blend([[main.buffer, 0.6], ...others]), voiced: main.voiced };
+    }
+  },
   robot: {
     name: 'Robot', text: 'Sings one note',
     run: async (b, key) => {

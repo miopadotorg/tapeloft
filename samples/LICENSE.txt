@@ -1,4 +1,7 @@
-The recordings in this folder are rendered from the FluidR3 GM soundfont.
+The files that name the Versilian Community Sample Library in their first line are in the public domain
+(CC0 1.0): https://github.com/sgossner/VCSL
+
+All the others in this folder are rendered from the FluidR3 GM soundfont.
 
 Copyright (c) 2000-2002, 2008 Frank Wen
 

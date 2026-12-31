@@ -175,7 +175,7 @@ ok('chat arrives both ways as plain text, without disturbing typing');
 
 await run(ann, "const { select } = await import('/js/app.js'); select(app.project.tracks.at(-1).id);");
 await ann.click('#record');
-await ann.waitForTimeout(2500);
+await ann.waitForTimeout(5000); // past the count-in
 await ann.click('#record');
 await until('Ann to have a take', async () => (await run(ann, 'return app.project.tracks.at(-1).clips.length;')) === 1);
 await until('Bo to get the clip and its audio', async () => run(bo, `
