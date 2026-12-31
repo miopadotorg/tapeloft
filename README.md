@@ -1,6 +1,6 @@
 # Tapeloft
 
-Version 1.7.1. See [CHANGELOG.md](CHANGELOG.md).
+Version 1.8. See [CHANGELOG.md](CHANGELOG.md).
 
 A multitrack music studio that runs in the browser: an original alternative to online studios such as BandLab. It is a static site with no build step. An optional small server shares it over your Wi-Fi.
 
@@ -31,7 +31,8 @@ Open the hosted address, then **Settings > Test microphone**. It records four se
 - **Instruments:** 171 recorded instruments, 88 synths (15 of them Indonesian) and 15 drum kits, an arpeggiator, a 16-pad sampler, a drum step grid with patterns A to H and swing, a piano roll with quantize and humanize, computer keyboard and MIDI
 - **Recording:** microphone takes; with the loop on, every pass is kept and you pick the best bar from each
 - **Audio tools:** gain, normalize, reverse, transpose, time stretch, fades and denoise
-- **Voice:** 17 AutoPitch styles, a note-by-note pitch editor (one voice at a time), voice changer, harmonizer (as new tracks), voice cleaner, audio to MIDI (single lines or chords) and a voice trainer
+- **Autotune:** a switch on the voice page with Soft, Medium and Hard, in the song's key. It never changes the recording, can be heard in your headphones while you sing, and can find the key for you
+- **Voice:** 17 AutoPitch styles (duets, choirs and effects), a note-by-note pitch editor (one voice at a time), voice changer, harmonizer (as new tracks), voice cleaner, audio to MIDI (single lines or chords) and a voice trainer
 - **Mixing:** 14 effects including de-esser, noise gate and One Knob; 30 presets and your own; a preset maker that reads a short description; mixer and AutoMix
 - **Mastering:** 11 presets, intensity, three-band EQ, reference matching and A/B
 - **Ideas:** SongStarter and 24 ready-made beats in eight styles, loops, one-shots, a live looper, tuner and metronome
@@ -75,6 +76,22 @@ How well they do, measured on real recordings by others (none of them are in the
 - The AI SongStarter writes the melody and drum groove. Chords and bass line still come from rules.
 - Audio to MIDI's chord mode uses Basic Pitch, a small model that ships with the app, so there is nothing to download. It can add or miss notes, more so with drums or several instruments at once.
 - The voice tools, AutoMix and mastering are signal processing, not AI.
+
+### Autotune
+
+Autotune is signal processing, not AI. It follows one voice at a time, so choirs, chords and whole songs do not tune well; split a song first and tune its vocals.
+
+| 8 real singers, 20 s each | Median distance from the note, averaged | Within 15 cents |
+| --- | --- | --- |
+| As sung | 20.6 cents | 39% |
+| Soft | 18.1 | 44% |
+| Medium | 13.2 | 55% |
+| Hard | 3.1 | 76% |
+
+- Measured with [Praat](https://www.fon.hum.uva.nl/praat/), against the nearest of all twelve notes.
+- The version you hear while you sing has to guess sooner, so it is rougher (13.4 cents on Hard). The take itself is recorded as sung, and tuned with the better one.
+- Hear yourself with wired headphones. Bluetooth adds a delay that makes singing hard, and a speaker would feed back into the microphone.
+- The wrong key makes any autotune sound wrong. **Find it for me** listens to the song, and asks when it is not sure.
 
 ### Recorded instruments and drums
 
@@ -197,6 +214,12 @@ node tests/playback.mjs
 
 ```bash
 node tests/media.mjs
+```
+
+`tests/autotune.mjs` checks the tuning of takes and while singing, and the key finder.
+
+```bash
+node tests/autotune.mjs
 ```
 
 `tests/sounds.mjs` plays every instrument and kit, and checks tuning, the arpeggiator, humanize, mastering and AutoPitch.

@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.8
+
+- **Autotune**: a switch on the voice page, with Soft, Medium and Hard. It tunes to the song's key, works before or after you record, and never changes the recording, so you can turn it off or change it at any time
+- **Hear it while I sing** plays your tuned voice in your headphones during recording
+- **Find it for me** works out the song's key, and asks when it is not sure
+- **Tune > Autotune** has Strength and Slide time. The older AutoPitch is still there for duets, choirs and effects
+
 ## 1.7.1
 
 Fixed:

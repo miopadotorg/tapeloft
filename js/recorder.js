@@ -1,7 +1,9 @@
 // Microphone capture aligned to the transport.
 let loadedFor = null;
+let liveFor = null;
 
-export async function openMic(ctx) {
+// hear: { tuning, into } plays the voice back tuned, while it is sung, into an audio node.
+export async function openMic(ctx, { hear = null } = {}) {
   if (!navigator.mediaDevices?.getUserMedia) throw new Error('This browser cannot reach a microphone here. Use https or localhost.');
   if (!ctx.audioWorklet) throw new Error('This browser does not support audio recording. Try a current browser.');
   if (navigator.audioSession) navigator.audioSession.type = 'play-and-record';
@@ -25,18 +27,28 @@ export async function openMic(ctx) {
     loudest = Math.max(loudest, recent);
   };
   source.connect(node).connect(silent).connect(ctx.destination);
+  let tuner = null;
+  if (hear) {
+    try {
+      if (liveFor !== ctx) { await ctx.audioWorklet.addModule(new URL('./autotune-live.js', import.meta.url)); liveFor = ctx; }
+      tuner = new AudioWorkletNode(ctx, 'autotune', { processorOptions: hear.tuning });
+      source.connect(tuner).connect(hear.into);
+    } catch (err) { console.warn('Not heard while singing', err); } // the take itself does not need it
+  }
   const inputLatency = stream.getAudioTracks()[0].getSettings().latency || 0;
 
   const close = () => {
     node.port.onmessage = null;
     source.disconnect();
     node.disconnect();
+    tuner?.disconnect();
     stream.getTracks().forEach((t) => t.stop());
     if (navigator.audioSession) navigator.audioSession.type = 'playback';
   };
 
   return {
     close,
+    heard: !!tuner,
     // The loudest sample since the last look, and of the whole take.
     level() { const v = recent; recent = 0; return v; },
     get loudest() { return loudest; },

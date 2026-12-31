@@ -195,7 +195,7 @@ function applyToScreen(ops) {
   if (!track) app.trackId = app.project.tracks[0]?.id ?? null;
   if (!track?.clips.some((c) => c.id === app.clipId)) app.clipId = null;
   engine.sync();
-  const moved = ops.some((op) => TIMING.has(op.key) || op.o === 'ins' || op.o === 'del');
+  const moved = ops.some((op) => TIMING.has(op.key) || op.key === 'autotune' || ['autotune', 'key'].includes(op.path.at(-1)) || op.o === 'ins' || op.o === 'del');
   if (moved && !app.recording) engine.resync();
   refresh();
 }

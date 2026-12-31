@@ -183,6 +183,14 @@ await until('Bo to get the clip and its audio', async () => run(bo, `
   return Boolean(clip && buffers.get(clip.audioId)?.duration > 1);`), 20000);
 ok('a recording reaches the other person with its audio');
 
+// How a voice is tuned is part of the song, and each device makes the tuned version itself.
+await run(ann, "edit(() => { app.project.tracks.at(-1).autotune = { on: true, amount: 1, speed: 0 }; app.project.key = { root: 9, scale: 'minor' }; });");
+await converged(ann, bo, 'autotune to arrive');
+await until('Bo to have the tuned voice', async () => run(bo, `
+  const t = app.project.tracks.at(-1); const buffer = buffers.get(t.clips[0].audioId);
+  return t.autotune.on && (await import('/js/tuned.js')).voiceFor(t, app.project, buffer) !== buffer;`), 20000);
+ok('autotune settings reach the other person');
+
 // Someone without the link.
 const outsider = await person('Cy');
 await outsider.goto(url);

@@ -800,3 +800,7 @@ meter#mic-level { width: 100%; height: 18px; }
 .arp { display: grid; gap: 10px; }
 .arp h3 { margin: 6px 0 0; }
 .arp .toolbar { margin-top: 6px; }
+.autotune { text-align: left; }
+.autotune .meta { margin: 0; }
+.autotune .check { font-size: 13px; }
+.pane.center > .autotune { flex: none; width: min(460px, 100%); }

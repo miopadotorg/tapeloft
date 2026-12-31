@@ -1,5 +1,6 @@
 // App shell: header, transport, recording, import and shortcuts.
 import { BAR, clearBlank, newNoteClip, newProject, newTrack, uid, clamp, keyName, voiceName, isVoice, canRecordVoice } from './model.js';
+import { liveTuning } from './autotune-card.js';
 import { app, engine, buffers, hooks, edit, begin, end, track, onChange, refresh, undo, redo, flushSave, storeAudio, openProject, demoProject, setTempo } from './app.js';
 import * as storage from './storage.js';
 import { $, h, toast, menu, modal } from './dom.js';
@@ -232,7 +233,10 @@ async function toggleRecord() {
     let mic = null;
     if (t.type === 'audio') {
       await flushSave();
-      mic = await openMic(engine.ctx);
+      const tuning = liveTuning(t);
+      const into = tuning && engine.graph.chains.get(t.id)?.input;
+      mic = await openMic(engine.ctx, { hear: into ? { tuning, into } : null });
+      if (tuning && !mic.heard) toast('This browser cannot tune your voice while you sing. The take will still be tuned.');
     }
     engine.pause();
     // With the loop on, a microphone recording goes round and keeps every pass as a take.

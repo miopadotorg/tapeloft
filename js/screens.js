@@ -55,7 +55,7 @@ export function addTrackDialog() {
     splitFile,
     h('h3', {}, 'Tools'),
     h('div', { class: 'tools' },
-      tool('tune', 'Tune vocals', 'tune', '#2f95ff', done(() => {
+      tool('tune', 'Autotune', 'tune', '#2f95ff', done(() => {
         const t = app.project.tracks.find((x) => x.type === 'audio') || addInstrument('audio');
         app.trackId = t.id;
         app.clipId = null;

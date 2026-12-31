@@ -11,6 +11,7 @@ import { openMic } from './recorder.js';
 import { drawWave, isPhone, isShort } from './timeline.js';
 import { screen } from './screens.js';
 import { writePart } from './library.js';
+import { autotuneCard } from './autotune-card.js';
 import { ARP, ARP_PATTERNS, ARP_RATES, arpStep, arpeggiate } from './arp.js';
 
 const held = new Map();
@@ -344,6 +345,7 @@ export function sourcePanel(t) {
       isVoice(t) && t.clips.length ? h('div', { class: 'after-take' },
         h('button', { class: 'pill white', 'data-act': 'hear' }, icon('play', 14), 'Hear it'),
         h('button', { class: 'pill', 'data-act': 'again' }, icon('undo', 14), 'Record again')) : null,
+      autotuneCard(t),
       h('p', { class: 'meta' }, 'Allow the microphone if asked. Wear headphones so the music stays out of your recording.'),
       h('button', { class: 'pill', 'data-act': 'import' }, icon('file', 18), 'Import a file'));
   }

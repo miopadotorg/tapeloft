@@ -15,6 +15,7 @@ import { isPhone, openPanel, trackMenu } from './timeline.js';
 import { clipPanel } from './editors.js';
 import { sourcePanel, midiPanel, watchSampling } from './instruments.js';
 import { cleanNoise } from './pitch.js';
+import { autotuneCard } from './autotune-card.js';
 import { audioToChords } from './ai/chords.js';
 
 const percent = (v) => `${Math.round(v * 100)}%`;
@@ -193,7 +194,7 @@ let note = '';
 function tunePanel(t) {
   if (t.type !== 'audio') return empty('Tune works on voice and audio recordings. Select an audio track.');
   const c = clip()?.type === 'audio' ? clip() : t.clips.find((x) => x.type === 'audio');
-  if (!c) return empty('Record or import audio on this track first.', h('button', { class: 'pill', 'data-act': 'record' }, icon('mic', 16), 'Record'));
+  if (!c) return h('div', { class: 'pane tune' }, autotuneCard(t, { full: true }), h('section', { class: 'card' }, h('p', { class: 'meta' }, 'Record or import a voice on this track for the other tools.'), h('button', { class: 'pill', 'data-act': 'record' }, icon('mic', 16), 'Record')));
   const status = h('p', { class: 'meta', role: 'status' }, note);
   note = '';
   const buf = buffers.get(c.audioId);
@@ -217,9 +218,10 @@ function tunePanel(t) {
   };
   const amount = (label, id, value, set) => slider(label, { id, min: 0.2, max: 1, step: 0.05, value, format: percent, oninput: set });
   return h('div', { class: 'pane tune' },
+    autotuneCard(t, { full: true }),
     h('section', { class: 'card' },
-      h('h3', {}, 'AutoPitch'),
-      h('p', { class: 'meta' }, `Pulls sung notes to ${app.project.key.root < 0 ? 'the nearest semitone. Set a song key to snap to its scale' : keyName(app.project.key)}. Works best on a single voice.`),
+      h('h3', {}, 'AutoPitch styles'),
+      h('p', { class: 'meta' }, `Changes this recording: duets, choirs and effects${app.project.key.root < 0 ? '. Set a song key for the best result' : `, in ${keyName(app.project.key)}`}. Works best on a single voice.`),
       picks(AUTOPITCH, style, (id) => { style = id; }),
       h('button', {
         class: 'pill white', id: 'tune-apply', disabled: !buf,

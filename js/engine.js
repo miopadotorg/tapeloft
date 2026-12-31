@@ -1,6 +1,7 @@
 // Audio graph, transport scheduler and offline rendering.
 import { loadSounds } from './sampled.js';
 import { BAR, clipBeats, noteEvents, songEnd } from './model.js';
+import { prepareTuned, tuningKey, voiceFor } from './tuned.js';
 import { voice, drum, sample, fadeOut as fadeNow } from './sound.js';
 import { createEffect } from './effects.js';
 import { arpeggiate } from './arp.js';
@@ -250,7 +251,7 @@ function scheduleSpan(g, project, buffers, { from, to, time, overlap, hardStop =
       const len = clipBeats(clip, project.bpm);
       if (clip.start >= to || clip.start + len <= from) continue;
       if (clip.type === 'audio') {
-        const buffer = buffers.get(clip.audioId);
+        const buffer = voiceFor(track, project, buffers.get(clip.audioId));
         const starts = clip.start >= from;
         if (!buffer || (!starts && !overlap)) continue;
         const fromRel = Math.max(0, from - clip.start);
@@ -322,7 +323,7 @@ const SMOOTH_LIMIT = 8 * 60;
 export function mixKey(p) {
   // A track with nothing on it makes no sound, so adding one to record into does not count.
   const tracks = p.tracks.filter((t) => t.clips.length || t.solo).map(({ name, color, preset, autoParam, ...sound }) => sound);
-  return JSON.stringify([p.id, p.bpm, p.sig, p.swing, p.master, p.loop.on ? p.loop.end : 0, tracks]);
+  return JSON.stringify([p.id, p.bpm, p.sig, p.swing, p.master, p.loop.on ? p.loop.end : 0, tracks, tuningKey(p)]);
 }
 
 // The clips, with the audio each plays. A recording that holds one the song no longer has must not be
@@ -374,9 +375,19 @@ export class Engine {
 
   sync() {
     this.graph?.sync(this.getProject());
+    this.tuneVoices();
     this.freshenSoon();
     // Something was taken out while its recording plays: play live until the new one is ready.
     if (this.playing && this.fromMix && !this.holdOff() && this.mixOutdated()) this.resync();
+  }
+
+  // Autotuned voices are made beforehand. Until one is ready, live playback has the voice as it was sung.
+  tuneVoices() {
+    const p = this.getProject();
+    const key = tuningKey(p) && `${p.id} ${tuningKey(p)} ${this.buffers.size}`;
+    if (key === this.tuning) return;
+    this.tuning = key;
+    if (key) prepareTuned(p, this.buffers).then(() => { if (this.tuning === key && this.playing && !this.fromMix && !this.holdOff()) this.resync(); });
   }
 
   // Whether the recording still sounds something that has been removed.
@@ -454,6 +465,7 @@ export class Engine {
 
   play({ countIn = false, noLoop = false, metronome } = {}) {
     this.wake();
+    this.tuneVoices();
     this.halt();
     const p = this.getProject();
     const spb = 60 / p.bpm;
@@ -658,6 +670,7 @@ export async function renderMix(project, buffers, { beats = 0, onProgress, wante
   const end = songEnd(project) && Math.max(songEnd(project), beats);
   if (!end) throw new Error('This song has no clips yet. Add a clip, then export.');
   await loadSounds(project);
+  await prepareTuned(project, buffers);
   const rate = 44100;
   const ctx = new OfflineAudioContext(2, Math.ceil((end * spb + 2.5) * rate), rate);
   const graph = buildGraph(ctx);
