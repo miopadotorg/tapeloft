@@ -17,7 +17,13 @@ export async function openMic(ctx) {
   const silent = ctx.createGain();
   silent.gain.value = 0;
   const chunks = [];
-  node.port.onmessage = (e) => chunks.push(e.data);
+  let loudest = 0;
+  let recent = 0;
+  node.port.onmessage = (e) => {
+    chunks.push(e.data);
+    for (const v of e.data.channels[0]) recent = Math.max(recent, Math.abs(v));
+    loudest = Math.max(loudest, recent);
+  };
   source.connect(node).connect(silent).connect(ctx.destination);
   const inputLatency = stream.getAudioTracks()[0].getSettings().latency || 0;
 
@@ -31,6 +37,9 @@ export async function openMic(ctx) {
 
   return {
     close,
+    // The loudest sample since the last look, and of the whole take.
+    level() { const v = recent; recent = 0; return v; },
+    get loudest() { return loudest; },
     // Trim to `startTime`, shifting by the round-trip latency. Returns an AudioBuffer or null.
     finish(startTime, extraMs = 0) {
       close();

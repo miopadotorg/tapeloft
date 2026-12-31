@@ -7,6 +7,10 @@
 - The red button asks what you want to record when the keys or pads are not on screen
 - Fixed small screens: mixer and sound library names, the note editor held sideways, bigger switches and Fx buttons, the add button no longer covering the drop box
 - Coming from BandLab: **Songs > Coming from BandLab?** makes a new song from the tracks you downloaded, one track per file, with the tempo you give
+- Fixed: silent playback. A quiet microphone is turned up, a song that has played to its end goes back to the start, sound starts afresh after the microphone was used (Safari), and an older version of the song is never played in place of the new one
+- Pressing play when nothing can be heard says why: muted, solo, empty loop, nothing after the playhead
+- The voice page shows the microphone level while recording, warns when it hears nothing, and has **Hear it** and **Record again**
+- New voice tracks start with the Clean vocal effects
 - Fixed: voice recordings go on a **Vocals** track. They used to go on one called Audio, or on top of a beat you had imported
 - Fixed: importing several audio files at once stacked them all on one track
 

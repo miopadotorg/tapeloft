@@ -166,6 +166,12 @@ node tests/features.mjs
 node tests/ai.mjs
 ```
 
+`tests/playback.mjs` measures the sound that reaches the speakers after recording a voice.
+
+```bash
+node tests/playback.mjs
+```
+
 `tests/wifi.mjs` starts the Wi-Fi server and uses it from two addresses, with no setup.
 
 ```bash

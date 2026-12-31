@@ -333,8 +333,12 @@ export class Engine {
     this.graph = null;
   }
 
+  // Safari can leave the sound off once the microphone has been used, so begin afresh at the next Play.
+  afterMic() { if (navigator.audioSession) this.stale = true; }
+
   // Must first be called from a user gesture.
   wake() {
+    if (this.stale) { this.stale = false; this.rebuild(); }
     if (!this.graph) {
       const Ctx = window.AudioContext || window.webkitAudioContext;
       // Safari: play through the speaker even with the ring switch off.
@@ -401,7 +405,8 @@ export class Engine {
           return;
         }
       } catch (err) {
-        if (this.rendering === job) { this.rendering = null; throw err; }
+        // What was rendered before lacks the newest recording, so play live instead.
+        if (this.rendering === job) { this.rendering = null; this.mix = null; throw err; }
       }
     }
   }
@@ -530,6 +535,15 @@ export class Engine {
         this.fresh = true;
         this.segments.push({ t: this.cursorTime, beat: this.cursor });
       }
+    }
+    // The song has played to its end: go back to the start, instead of running on in silence.
+    // Playing from beyond the end, recording and the metronome carry on for as long as you like.
+    const end = songEnd(p);
+    const looping = p.loop.on && this.cursor <= p.loop.end;
+    if (!looping && !this.noLoop && !p.metronome && !this.forceClick && this.startBeat < end && this.now() > end + 2 / spb) {
+      this.halt();
+      this.position = 0;
+      this.onEnd?.();
     }
   }
 

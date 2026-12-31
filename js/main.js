@@ -13,6 +13,7 @@ import { addTrackDialog, keyDialog, songsDialog, settingsDialog, exportDialog, m
 import { openMic } from './recorder.js';
 import { readProjectFile, stemNames } from './files.js';
 import { takeClip } from './takes.js';
+import { levelVoice, whySilent, audible } from './hear.js';
 import { parseMidi } from './midi.js';
 import { available, markRead } from './collab.js';
 import { joinDialog } from './collab-panel.js';
@@ -102,8 +103,22 @@ function frame() {
     for (const v of meterData) peak = Math.max(peak, Math.abs(v));
     $('#vol-level').style.width = `${Math.min(100, Math.sqrt(peak) * 100)}%`;
   }
+  if (take?.mic) showMicLevel();
   if (app.panel === 'mixer') updateMeters();
   requestAnimationFrame(frame);
+}
+
+// Shows that the microphone hears you, and says so when it does not.
+let micShown = 0;
+function showMicLevel() {
+  const { mic, time } = take;
+  micShown = Math.max(Math.sqrt(mic.level()), micShown * 0.9);
+  const bar = $('#mic-level i');
+  if (bar) bar.style.width = `${Math.min(100, micShown * 130)}%`;
+  if (!take.warned && engine.ctx.currentTime > time + 3 && mic.loudest < 0.002) {
+    take.warned = true;
+    toast('The microphone is not picking anything up. Check that it is not muted or used by another app.');
+  }
 }
 
 // ---- Transport and recording ----
@@ -114,9 +129,45 @@ async function togglePlay() {
   else {
     engine.wake();
     if (!await readyToPlay()) return updateTransport();
-    engine.play();
+    startPlaying();
   }
   updateTransport();
+}
+
+function startPlaying() {
+  engine.play();
+  const why = whySilent(app.project, buffers, { beat: engine.startBeat, muted: engine.muted });
+  if (why) toast(why);
+  // A browser can hold the sound back, after a phone call for example. A new start gets it going.
+  const { ctx } = engine;
+  const from = ctx.currentTime;
+  setTimeout(() => {
+    if (!engine.playing || engine.ctx !== ctx || ctx.currentTime > from) return;
+    engine.pause();
+    engine.stale = true;
+    toast('The browser stopped the sound. Press play again.');
+  }, 1500);
+}
+
+// Play the newest recording on this track from where it starts.
+async function hearTake() {
+  if (engine.playing) { engine.pause(); return updateTransport(); }
+  const c = track()?.clips.at(-1);
+  if (!c || take) return;
+  engine.seek(c.start);
+  timeline.movePlayhead(c.start, true);
+  await togglePlay();
+}
+
+// Put the newest recording aside (Undo brings it back) and record again from the same place.
+async function recordAgain() {
+  const t = track();
+  const c = t?.clips.at(-1);
+  if (!c || take || arming) return;
+  engine.pause();
+  edit(() => { t.clips.splice(t.clips.indexOf(c), 1); app.clipId = null; }, { audio: true });
+  engine.seek(c.start);
+  await toggleRecord();
 }
 
 // With smooth playback the song is rendered before it starts. Resolves false if cancelled meanwhile.
@@ -125,10 +176,11 @@ async function readyToPlay() {
   if (!engine.canSmooth() || engine.mixReady()) return true;
   preparing = true;
   updateTransport();
+  // Say so at once: a second press would cancel it.
   const slow = setInterval(() => {
     const done = engine.rendering?.progress;
-    if (preparing) toast(`Preparing smooth playback… ${done ? `${Math.round(done * 100)}%` : ''}`);
-  }, 800);
+    if (preparing) toast(`Getting the song ready… ${done ? `${Math.round(done * 100)}%` : ''}`);
+  }, 300);
   try {
     await engine.prepare();
   } catch (err) {
@@ -136,6 +188,7 @@ async function readyToPlay() {
     toast('Could not prepare the song, so it is playing live.');
   }
   clearInterval(slow);
+  if (/^Getting the song/.test($('#toast').textContent)) $('#toast').hidden = true;
   const wanted = preparing;
   preparing = false;
   return wanted;
@@ -163,10 +216,7 @@ async function toggleRecord() {
   if (take) return stopRecording();
   if (arming) { preparing = false; return updateTransport(); } // pressed again: never mind
   let t = track();
-  if (!t) {
-    t = newTrack('audio', app.project, { name: voiceName(app.project) });
-    edit(() => { app.project.tracks.push(t); app.trackId = t.id; });
-  }
+  if (!t) t = makeSomething('audio');
   if (t.type !== 'audio' && !['source', 'midi'].includes(app.panel)) return askWhatToRecord(t);
   // The selected track holds an imported beat or song: the voice gets a track of its own.
   if (t.type === 'audio' && !canRecordVoice(t)) t = makeSomething('audio');
@@ -225,8 +275,13 @@ async function stopRecording() {
   const t = app.project.tracks.find((x) => x.id === trackId);
   if (mic) {
     const buffer = mic.finish(time, recordOffset());
+    engine.afterMic();
     if (!buffer || !t) toast('Nothing was recorded.');
     else {
+      const gain = levelVoice(buffer);
+      if (!gain) toast('That recording is silent. Check that the microphone is not muted, then record again.');
+      else if (!audible(app.project, t)) toast(`Saved, but “${t.name}” cannot be heard: it is muted, or another track is on solo. Change that in the Mixer.`);
+      else toast('Saved. Press play to hear it.');
       const { loop, bpm, sig } = app.project;
       const seconds = ((loop.end - loop.start) * 60) / bpm;
       if (looped && buffer.duration > seconds * 1.15) {
@@ -365,6 +420,8 @@ const ACTIONS = {
   collab: () => { showPanel('collab'); markRead(); },
   tracks: () => timeline.openPanel(null),
   'add-track': addTrackDialog,
+  hear: hearTake,
+  again: recordAgain,
   mute: (button) => {
     const muted = button.getAttribute('aria-pressed') !== 'true';
     button.setAttribute('aria-pressed', String(muted));
@@ -390,6 +447,7 @@ function bind() {
   });
   $('#project-name').addEventListener('change', (e) => edit(() => { app.project.name = e.target.value.trim() || 'Untitled song'; }));
   engine.onState = updateTransport;
+  engine.onEnd = () => { timeline.movePlayhead(0, true); updateTransport(); };
   engine.onQuiet = () => { preparing = false; updateTransport(); };
   $('#bpm').addEventListener('change', (e) => { setTempo(Number(e.target.value)); e.target.value = app.project.bpm; });
   $('#master-vol').addEventListener('input', (e) => {

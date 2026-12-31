@@ -2,7 +2,8 @@
 import { app, engine, buffers, edit, track, refresh, storeAudio, flushSave } from './app.js';
 import { PRESETS, KITS, DRUM_LANES } from './sound.js';
 import { loadRecorded, offered } from './sampled.js';
-import { uid } from './model.js';
+import { uid, isVoice } from './model.js';
+import { levelVoice } from './hear.js';
 import { h, toast, menu } from './dom.js';
 import { icon } from './icons.js';
 import { openMic } from './recorder.js';
@@ -166,11 +167,13 @@ async function finishSampling() {
   const { mic, from, pad, trackId } = sampling;
   sampling = null;
   const buffer = mic.finish(from);
+  engine.afterMic();
   const t = app.project.tracks.find((x) => x.id === trackId);
   if (!buffer || !t) {
     toast('Nothing was recorded.');
     return refresh();
   }
+  if (!levelVoice(buffer)) toast('That recording is silent. Check that the microphone is not muted.');
   const audioId = uid();
   await storeAudio(audioId, buffer);
   selectedPad = pad;
@@ -271,6 +274,10 @@ export function sourcePanel(t) {
       h('p', { class: 'voice-says' },
         h('span', { class: 'go' }, 'Press the red mic, then sing or speak.'),
         h('span', { class: 'halt' }, 'Recording. Press the mic again to stop.')),
+      h('div', { class: 'mic-level', id: 'mic-level', 'aria-hidden': 'true' }, h('i')),
+      isVoice(t) && t.clips.length ? h('div', { class: 'after-take' },
+        h('button', { class: 'pill white', 'data-act': 'hear' }, icon('play', 14), 'Hear it'),
+        h('button', { class: 'pill', 'data-act': 'again' }, icon('undo', 14), 'Record again')) : null,
       h('p', { class: 'meta' }, 'Allow the microphone if asked. Wear headphones so the music stays out of your recording.'),
       h('button', { class: 'pill', 'data-act': 'import' }, icon('file', 18), 'Import a file'));
   }

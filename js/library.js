@@ -3,6 +3,7 @@ import { offered } from './sampled.js';
 import { BAR, NOTE_NAMES, newNoteClip, newTrack, voiceName } from './model.js';
 import { app, engine, edit, track, refresh } from './app.js';
 import { PRESETS, KITS } from './sound.js';
+import { presetRack } from './effects.js';
 import { LOOPS, SHOTS } from './loops.js';
 import { $, h, toast } from './dom.js';
 import { icon } from './icons.js';
@@ -50,7 +51,11 @@ export function addLoop(loop, { trackId = null, beat = null } = {}) {
 
 export function addInstrument(type, sound, name) {
   if (type === 'audio') name ||= voiceName(app.project);
-  const t = newTrack(type, app.project, { ...(sound ? { sound } : {}), ...(name ? { name } : {}) });
+  const t = newTrack(type, app.project, {
+    ...(sound ? { sound } : {}), ...(name ? { name } : {}),
+    // A voice starts with a little polish. Effects shows it, and can take it off.
+    ...(type === 'audio' ? { rack: presetRack('Clean vocal'), preset: 'Clean vocal' } : {})
+  });
   edit(() => { app.project.tracks.push(t); app.trackId = t.id; app.clipId = null; app.panel = 'source'; });
   return t;
 }
