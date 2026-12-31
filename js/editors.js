@@ -46,11 +46,16 @@ function lengthSelect(c) {
 }
 
 // Moves every note a little off the grid and changes how hard it is played, as a person would.
+// Each note remembers where it was (`was`: now and before, for time and for strength), so pressing again
+// gives another variation instead of drifting away. A note that was edited since starts from where it is.
 export function humanize(c, random = Math.random) {
   const about = (most) => (random() + random() - 1) * most; // small changes are likelier than big ones
   for (const n of c.notes) {
-    n.s = Math.min(c.pattern - 0.05, Math.max(0, n.s + about(0.035)));
-    n.v = Math.min(1, Math.max(0.15, n.v + about(0.14)));
+    const s = n.was?.s === n.s ? n.was.s0 : n.s;
+    const v = n.was?.v === n.v ? n.was.v0 : n.v;
+    n.s = Math.min(Math.max(s, c.pattern - 0.05), Math.max(0, s + about(0.035)));
+    n.v = Math.min(1, Math.max(0.15, v + about(0.14)));
+    n.was = { s: n.s, s0: s, v: n.v, v0: v };
   }
 }
 const humanizeButton = (c) => h('button', { class: 'btn', id: 'humanize', title: 'Small changes in timing and loudness', onclick: () => edit(() => humanize(c), { audio: true }) }, 'Humanize');
@@ -58,7 +63,9 @@ const humanizeButton = (c) => h('button', { class: 'btn', id: 'humanize', title:
 function drumGrid(t, c) {
   const lanes = t.type === 'sampler' ? t.pads.map((p, i) => `${i + 1} ${p.name}`) : laneNames(t.sound);
   const steps = c.pattern * 4;
-  const find = (lane, i) => c.notes.find((n) => n.p === lane && Math.abs(n.s - i / 4) < 0.1);
+  // Every hit that plays belongs to its nearest step, so none can be heard but not seen.
+  const stepOf = (n) => Math.min(steps - 1, Math.round(n.s * 4));
+  const find = (lane, i) => c.notes.find((n) => n.p === lane && n.s < c.pattern && stepOf(n) === i);
   let painting = null;
   const paint = (cell) => {
     const lane = Number(cell.dataset.lane);
@@ -67,7 +74,9 @@ function drumGrid(t, c) {
     if (painting && !note) {
       c.notes.push({ p: lane, s: i / 4, d: 0.25, v: 0.85 });
       if (!engine.playing) audition(t, lane);
-    } else if (!painting && note) c.notes.splice(c.notes.indexOf(note), 1);
+    } else if (!painting) {
+      for (let hit = note; hit; hit = find(lane, i)) c.notes.splice(c.notes.indexOf(hit), 1);
+    }
     cell.classList.toggle('on', painting);
     cell.setAttribute('aria-pressed', String(painting));
   };

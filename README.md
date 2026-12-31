@@ -1,6 +1,6 @@
 # Tapeloft
 
-Version 1.7. See [CHANGELOG.md](CHANGELOG.md).
+Version 1.7.1. See [CHANGELOG.md](CHANGELOG.md).
 
 A multitrack music studio that runs in the browser: an original alternative to online studios such as BandLab. It is a static site with no build step. An optional small server shares it over your Wi-Fi.
 

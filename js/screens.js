@@ -1,6 +1,6 @@
 // Dialogs and full screens: new track, key, songs, export, help, tuner, metronome, looper and mastering.
 import { VERSION } from './version.js';
-import { NOTE_NAMES, newNoteClip, newProject, newTrack, uid, clamp, keyName } from './model.js';
+import { isEmptyTrack, NOTE_NAMES, newNoteClip, newProject, newTrack, uid, clamp, keyName } from './model.js';
 import { app, engine, buffers, edit, begin, end, track, refresh, openProject, demoProject, flushSave, setTempo, deleteSong } from './app.js';
 import * as storage from './storage.js';
 import { renderMix, createMaster, limiterNode, MASTER_PRESETS, BUFFERS, bufferSetting, PLAYBACK, playbackSetting } from './engine.js';
@@ -164,7 +164,12 @@ export function settingsDialog() {
       h('label', {}, h('span', {}, 'Tempo (bpm)'), h('input', { type: 'number', class: 'field-input', min: 40, max: 240, value: p.bpm, onchange: (e) => { setTempo(Number(e.target.value)); e.target.value = app.project.bpm; } })),
       h('label', {}, h('span', {}, 'Beats per bar'), h('select', {
         id: 'set-sig', value: p.sig, onchange: (e) => {
-          edit(() => { p.sig = Number(e.target.value); }, { audio: true });
+          const before = p.sig;
+          edit(() => {
+            p.sig = Number(e.target.value);
+            // A pattern nobody has written in yet stays one bar long.
+            for (const t of p.tracks) if (isEmptyTrack(t)) for (const c of t.clips) if (c.length === before && c.pattern === before) c.length = c.pattern = p.sig;
+          }, { audio: true });
           const snapBox = $('#snap');
           snapBox.lastElementChild.value = p.sig;
           snapBox.value = app.snap;

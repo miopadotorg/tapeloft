@@ -57,9 +57,24 @@ export const GENRES = {
   }
 };
 
+// The rules above are for four beats in a bar. Other bars are made of groups of two, three or four.
+const GROUPS = { 2: [2], 3: [3], 4: [4], 5: [3, 2], 6: [3, 3], 7: [4, 3] };
+// Which beats of the four-beat groove a group plays: three beats keep one kick and two answers.
+const GROOVE = { 2: [0, 1], 3: [0, 1, 3], 4: [0, 1, 2, 3] };
+const groupsOf = (beats) => {
+  let from = 0;
+  return GROUPS[beats].map((size) => { const group = { from, size }; from += size; return group; });
+};
+const fitDrums = (notes, groups) => groups.flatMap(({ from, size }) => GROOVE[size].flatMap((beat, i) =>
+  notes.filter((n) => Math.floor(n.s) === beat).map((n) => ({ ...n, s: from + i + n.s - beat })))).sort((a, b) => a.p - b.p || a.s - b.s);
+// Bass and chord rhythms start again with each group, and stop where it ends.
+const fitRhythm = (list, groups) => groups.flatMap(({ from, size }) =>
+  list.filter(([s]) => s < size).map(([s, d]) => [from + s, Math.min(d, size - s)]));
+
 const pick = (list, rnd) => list[Math.floor(rnd() * list.length)];
 
-export function idea(genreName, seed, root = null) {
+// beats: how many in a bar, 2 to 7.
+export function idea(genreName, seed, root = null, beats = 4) {
   const g = GENRES[genreName];
   const rnd = random(seed * 31 + [...genreName].reduce((n, c) => n + c.charCodeAt(0), 0));
   const key = { root: root ?? Math.floor(rnd() * 12), scale: g.scale };
@@ -77,27 +92,32 @@ export function idea(genreName, seed, root = null) {
     return `${NOTE_NAMES[root % 12]}${triad}${top}`;
   };
 
+  const groups = groupsOf(beats);
+  const line = fitRhythm(g.line, groups);
+  const comp = fitRhythm(g.comp, groups);
   const beat = pick(g.drums, rnd);
-  const drums = [0, 1].flatMap((bar) => rows(beat).map((n) => ({ ...n, s: n.s + bar * 4 })));
-  const bass = progression.flatMap((degree, bar) => g.line.map(([s, d], i) => ({
-    p: note(degree, 1) + (i && rnd() < 0.2 ? 12 : 0) + (i === g.line.length - 1 && rnd() < 0.3 ? 7 : 0), s: bar * 4 + s, d, v: i ? 0.75 : 0.9
+  const drums = [0, 1].flatMap((bar) => fitDrums(rows(beat), groups).map((n) => ({ ...n, s: n.s + bar * beats })));
+  const bass = progression.flatMap((degree, bar) => line.map(([s, d], i) => ({
+    p: note(degree, 1) + (i && rnd() < 0.2 ? 12 : 0) + (i === line.length - 1 && rnd() < 0.3 ? 7 : 0), s: bar * beats + s, d, v: i ? 0.75 : 0.9
   })));
-  const chords = progression.flatMap((degree, bar) => g.comp.flatMap(([s, d], i) => chord(degree).map((p) => ({ p, s: bar * 4 + s, d, v: i ? 0.55 : 0.7 }))));
+  const chords = progression.flatMap((degree, bar) => comp.flatMap(([s, d], i) => chord(degree).map((p) => ({ p, s: bar * beats + s, d, v: i ? 0.55 : 0.7 }))));
   // A two-bar motif, answered with its ending changed, mostly on chord notes.
+  const isStrong = (step) => groups.some(({ from, size }) => step >= from * 2 && step < (from + size) * 2 && (step - from * 2) % 4 === 0);
   const motif = [];
-  for (let step = 0; step < 16; step++) {
-    const strong = step % 4 === 0;
+  const perBar = beats * 2; // eighth notes
+  for (let step = 0; step < perBar * 2; step++) {
+    const strong = isStrong(step % perBar);
     if (rnd() < (strong ? g.busy + 0.3 : g.busy * 0.6)) motif.push({ step, tone: strong ? pick([0, 2, 4], rnd) : pick([0, 1, 2, 3, 4, 5], rnd) });
   }
-  if (!motif.length) motif.push({ step: 0, tone: 0 }, { step: 8, tone: 2 });
+  if (!motif.length) motif.push({ step: 0, tone: 0 }, { step: perBar, tone: 2 });
   const melody = progression.flatMap((degree, bar) => {
-    const half = (bar % 2) * 8;
-    const part = motif.filter((m) => m.step >= half && m.step < half + 8);
+    const half = (bar % 2) * perBar;
+    const part = motif.filter((m) => m.step >= half && m.step < half + perBar);
     return part.map((m, i) => {
       const s = (m.step - half) / 2;
-      const next = part[i + 1] ? (part[i + 1].step - half) / 2 : 4;
+      const next = part[i + 1] ? (part[i + 1].step - half) / 2 : beats;
       const tone = bar === 3 && i === part.length - 1 ? 0 : m.tone;
-      return { p: note(degree + tone, 4), s: bar * 4 + s, d: Math.max(0.25, Math.min(1.5, next - s) * 0.9), v: m.step % 4 ? 0.65 : 0.85 };
+      return { p: note(degree + tone, 4), s: bar * beats + s, d: Math.max(0.25, Math.min(1.5, next - s) * 0.9), v: isStrong(m.step - half) ? 0.85 : 0.65 };
     });
   });
 

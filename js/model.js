@@ -79,6 +79,15 @@ export function upgrade(project) {
   return project;
 }
 
+// A pattern nobody has written in yet, such as the one a new song starts with. A track that keeps other
+// patterns under its letters is not blank.
+const isBlank = (t, c) => c.type === 'notes' && !c.notes.length && !Object.values(t.slots || {}).some((s) => s.notes.length);
+export const isEmptyTrack = (t) => t.clips.every((c) => isBlank(t, c));
+// Makes room for a new clip: takes away the blank patterns it would cover.
+export function clearBlank(t, start, length) {
+  t.clips = t.clips.filter((c) => !isBlank(t, c) || c.start >= start + length || c.start + c.length <= start);
+}
+
 export const clipBeats = (clip, bpm) => (clip.type === 'audio' ? (clip.dur * bpm) / 60 : clip.length);
 
 // Expand a note clip (which repeats its pattern) into clip-relative events.

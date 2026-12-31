@@ -1,5 +1,5 @@
 // App shell: header, transport, recording, import and shortcuts.
-import { BAR, newNoteClip, newProject, newTrack, uid, clamp, keyName, voiceName, isVoice, canRecordVoice } from './model.js';
+import { BAR, clearBlank, newNoteClip, newProject, newTrack, uid, clamp, keyName, voiceName, isVoice, canRecordVoice } from './model.js';
 import { app, engine, buffers, hooks, edit, begin, end, track, onChange, refresh, undo, redo, flushSave, storeAudio, openProject, demoProject, setTempo } from './app.js';
 import * as storage from './storage.js';
 import { $, h, toast, menu, modal } from './dom.js';
@@ -300,7 +300,7 @@ async function stopRecording() {
       const last = Math.max(...notes.map((n) => n.s + n.d));
       const bars = Math.max(1, Math.ceil((last - start) / BAR - 0.02));
       const c = newNoteClip(start, bars, notes.map((n) => ({ ...n, s: n.s - start, d: Math.min(n.d, start + bars * BAR - n.s) })), { name: 'Take' });
-      edit(() => { t.clips.push(c); app.clipId = c.id; app.trackId = t.id; app.panel = 'editor'; });
+      edit(() => { clearBlank(t, c.start, c.length); t.clips.push(c); app.clipId = c.id; app.trackId = t.id; app.panel = 'editor'; });
     } else toast('No notes were played. Tap the keys or pads while it is recording.');
   }
   engine.position = beat;

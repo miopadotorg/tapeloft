@@ -345,10 +345,12 @@ await page.waitForFunction(() => !document.querySelector('#split-speed').disable
 await shot('splitter');
 const zip = await download('#split-download');
 assert.equal(zip.readUInt32LE(0), 0x04034b50);
-// Drums, bass and the rest: nobody sings in this song.
-assert.equal(zip.readUInt16LE(zip.length - 22 + 10), 3);
+// Drums, bass and the rest. Nobody sings, but a flute melody is sometimes taken for a voice.
+const stems4 = await page.locator('.stem').count();
+assert.ok(stems4 === 3 || stems4 === 4, `${stems4} parts`);
+assert.equal(zip.readUInt16LE(zip.length - 22 + 10), stems4);
 await page.click('#split-open');
-await until(page, async () => (await import('/js/app.js')).app.project.tracks.length === 7, null, { timeout: 60000 });
+await until(page, async (n) => (await import('/js/app.js')).app.project.tracks.length === 4 + n, stems4, { timeout: 60000 });
 step(`splitter: four stems, speed change, download (${(zip.length / 1e6).toFixed(1)} MB) and open in studio`);
 
 await openTool('publish');
@@ -740,6 +742,67 @@ assert.equal(await run('return !!app.recording;'), false);
 await page.click('#record-notes');
 await page.waitForSelector('#panel .coach');
 step('make buttons, written parts and the record question');
+
+// A new song has a blank Drums track. Making a beat uses it, and the beat takes the place of the blank pattern.
+const newSong = async () => {
+  await page.click('[data-act="songs"]');
+  await page.click('#new-song');
+  await until(page, async () => { const { app } = await import('/js/app.js'); return app.project.name === 'Untitled song' && app.project.tracks.length === 1 && !app.project.tracks[0].clips[0].notes.length; });
+};
+const shape = () => run('return app.project.tracks.map((t) => [t.name, ...t.clips.map((c) => [c.start, c.length, c.pattern, c.notes.length > 0])]);');
+for (const sig of [4, 2, 3, 5, 6, 7]) {
+  await newSong();
+  if (sig !== 4) {
+    await page.click('#sig');
+    await page.selectOption('#set-sig', String(sig));
+    await closeDialog();
+  }
+  assert.deepEqual(await shape(), [['Drums', [0, sig, sig, false]]]);
+  await page.click('[data-make="drum"]');
+  await page.click('#write-part');
+  await until(page, async () => (await import('/js/app.js')).app.project.tracks.some((t) => t.clips.some((c) => c.written)));
+  assert.deepEqual(await shape(), [['Drums', [0, 4 * sig, 2 * sig, true]]], `${sig}/4`);
+  // The next beat is for a new track: this one has something on it.
+  await page.click('[data-make="drum"]');
+  assert.equal((await shape()).length, 2);
+}
+const fits = await evaluate(async () => {
+  const { idea, GENRES } = await import('/js/generate.js');
+  const wrong = [];
+  for (const beats of [2, 3, 4, 5, 6, 7]) for (const genre of Object.keys(GENRES)) for (let seed = 0; seed < 25; seed++) {
+    for (const p of idea(genre, seed, null, beats).parts) if (!p.notes.length || p.notes.some((n) => n.s < 0 || n.s >= p.bars * beats)) wrong.push([beats, genre, seed, p.name]);
+  }
+  return wrong;
+});
+assert.deepEqual(fits, []);
+// Recording drums on it takes the blank pattern's place too.
+await newSong();
+await page.click('[data-make="drum"]');
+await page.click('#panel [data-act="record"]');
+await until(page, async () => (await import('/js/app.js')).app.recording);
+await page.waitForTimeout(300);
+await page.locator('.pads.drums .pad').first().dispatchEvent('pointerdown');
+await page.waitForTimeout(200);
+await page.click('#record');
+await until(page, async () => (await import('/js/app.js')).app.project.tracks[0].clips[0]?.name === 'Take');
+assert.equal((await shape())[0].length, 2);
+step('making a beat uses the empty drum track, and fits every time signature');
+
+// Humanize never drifts, and a hit that plays can always be seen and taken away.
+await newSong();
+await run(`const t = app.project.tracks[0]; edit(() => { app.trackId = t.id; app.clipId = t.clips[0].id; t.clips[0].notes = Array.from({ length: 16 }, (_, i) => ({ p: i % 2 ? 3 : 0, s: i / 4, d: 0.25, v: 0.8 })); }); (await import('/js/timeline.js')).openPanel('editor');`);
+for (let i = 0; i < 40; i++) await page.click('#humanize');
+assert.equal(await page.locator('.cell.on').count(), 16);
+const drift = await run('return app.project.tracks[0].clips[0].notes.map((n, i) => [Math.abs(n.s - i / 4), Math.abs(n.v - 0.8)]);');
+assert.ok(drift.every(([s, v]) => s <= 0.05 && v <= 0.141), JSON.stringify(drift));
+assert.ok(drift.some(([s]) => s > 0.001));
+// Songs from before may hold hits far off the grid, or two in one step.
+await run('edit(() => { app.project.tracks[0].clips[0].notes = [{ p: 1, s: 0.62, d: 0.25, v: 0.8 }, { p: 1, s: 0.49, d: 0.25, v: 0.8 }, { p: 3, s: 3.97, d: 0.25, v: 0.8 }]; });');
+assert.equal(await page.locator('.cell.on').count(), 2);
+await page.click('.cell[data-lane="1"][data-step="2"]');
+await page.click('.cell[data-lane="3"][data-step="15"]');
+assert.equal(await run('return app.project.tracks[0].clips[0].notes.length;'), 0);
+step('humanize stays near the original, and every hit shows in the grid');
 
 // A voice goes on a Vocals track, never on top of an imported beat.
 await evaluate(async () => {

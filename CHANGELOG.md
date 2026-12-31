@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.7.1
+
+Fixed:
+
+- **Make a beat** on a new song added a second Drums track instead of using the empty one
+- **Humanize** moved notes further off with every press, until some hits no longer showed in the drum grid. Each press now gives another variation around the original, and every hit that plays shows in its nearest step
+- **Write one for me** wrote four-beat bars in every song. It now writes four whole bars in 2/4 to 7/4
+
 ## 1.7
 
 Splitter:

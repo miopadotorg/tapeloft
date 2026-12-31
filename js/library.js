@@ -1,6 +1,6 @@
 // The sound library: instruments, packs, loops and one-shots.
 import { offered } from './sampled.js';
-import { BAR, NOTE_NAMES, newNoteClip, newTrack, voiceName } from './model.js';
+import { BAR, NOTE_NAMES, clearBlank, isEmptyTrack, newNoteClip, newTrack, voiceName } from './model.js';
 import { app, engine, edit, track, refresh } from './app.js';
 import { PRESETS, KITS } from './sound.js';
 import { presetRack } from './effects.js';
@@ -62,7 +62,7 @@ export function addInstrument(type, sound, name) {
 
 // "I want to sing / play / make a beat": go to an empty track of that kind, or make one.
 export function makeSomething(type) {
-  const t = [track(), ...app.project.tracks].find((x) => x?.type === type && !x.clips.length);
+  const t = [track(), ...app.project.tracks].find((x) => x?.type === type && isEmptyTrack(x));
   if (!t) return addInstrument(type);
   app.trackId = t.id;
   app.clipId = null;
@@ -82,14 +82,15 @@ export async function writePart(t, part) {
   // Pressing again swaps the part just written for another; anything else is left alone.
   const old = t.clips.find((c) => c.written?.part === part && c.start >= bar);
   const variant = old ? old.written.variant + 1 : 0;
-  const made = idea(genre, seed + variant, root).parts.find((x) => x.name === part);
-  const beats = made.bars * 4;
-  const length = 16;
-  const taken = t.clips.some((c) => c !== old && c.start < bar + length && c.start + c.length > bar);
+  const made = idea(genre, seed + variant, root, BAR).parts.find((x) => x.name === part);
+  const beats = made.bars * BAR;
+  const length = 4 * BAR;
+  const taken = !isEmptyTrack(t) && t.clips.some((c) => c !== old && c.start < bar + length && c.start + c.length > bar);
   const start = old ? old.start : taken ? Math.ceil(Math.max(...t.clips.map((c) => c.start + (c.length || 0))) / BAR) * BAR : bar;
   const c = newNoteClip(start, 1, structuredClone(made.notes), { name: `${part === 'Drums' ? 'Beat' : part} (written)`, length, pattern: beats, written: { part, variant } });
   edit(() => {
     if (old) t.clips.splice(t.clips.indexOf(old), 1);
+    clearBlank(t, start, length);
     // A bass line on an otherwise empty track gets a bass to play it.
     if (part === 'Bass' && !t.clips.length) t.sound = made.sound;
     t.clips.push(c);
