@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.8.2
+
+- Autotune says **Tuning your voice…** with a percentage while a long recording is being tuned, instead of playing it untuned without a word
+- Fixed: on phones, the **+** in Sounds > Loops was out of place, and names were cut off with room to spare
+- Fixed: at 320 px wide, the page was 2 px too wide with a voice track's panel open
+
 ## 1.8.1
 
 - Fixed: adding a loop to a new song left the empty **Pattern** box under it. The same went for the looper, paste, duplicate, and dragging a clip over an empty pattern

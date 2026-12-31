@@ -70,7 +70,7 @@ export function autotuneCard(t, { full = false } = {}) {
     oninput: (v) => { t.autotune = { ...t.autotune, [prop]: v }; }, onend: () => end({ audio: true })
   });
   return h('section', { class: 'card autotune' },
-    h('h3', {}, 'Autotune'),
+    h('h3', {}, 'Autotune', h('span', { class: 'tuning' })),
     h('div', { class: 'chips' }, chip('off', 'Off', () => set({ on: false })),
       ...Object.entries(AUTOTUNE).map(([id, { name, amount, speed }]) => chip(id, name, () => set({ on: true, amount, speed })))),
     h('p', { class: 'meta' }, now ? `${AUTOTUNE[chosen]?.text || 'Your own setting'}. Your recording stays as it is, so you can change this at any time.` : 'Puts your singing in tune, before or after you record. Works on one voice at a time.'),

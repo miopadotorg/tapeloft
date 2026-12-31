@@ -17,11 +17,11 @@ export const tuningKey = (project) => (project.tracks.some(wants) ? JSON.stringi
 
 function start() {
   worker = new Worker(new URL('./autotune-worker.js', import.meta.url), { type: 'module' });
-  worker.onmessage = ({ data }) => { const job = jobs.get(data.job); jobs.delete(data.job); if (data.error) job?.reject(new Error(data.error)); else job?.resolve(data.out); };
+  worker.onmessage = ({ data }) => { const job = jobs.get(data.job); if (data.progress) return job?.onProgress(data.progress); jobs.delete(data.job); if (data.error) job?.reject(new Error(data.error)); else job?.resolve(data.out); };
   worker.onerror = () => { for (const job of jobs.values()) job.reject(new Error('The worker stopped.')); jobs.clear(); worker = null; };
 }
 
-async function tune(buffer, settings) {
+async function tune(buffer, settings, onProgress) {
   const rate = buffer.sampleRate;
   const channels = Array.from({ length: Math.min(2, buffer.numberOfChannels) }, (_, i) => buffer.getChannelData(i));
   if (!numbers.has(buffer)) numbers.set(buffer, ++count);
@@ -31,7 +31,7 @@ async function tune(buffer, settings) {
     const copies = channels.map((d) => d.slice());
     out = await new Promise((resolve, reject) => {
       const job = `${numbers.get(buffer)}-${jobs.size}-${performance.now()}`;
-      jobs.set(job, { resolve, reject });
+      jobs.set(job, { resolve, reject, onProgress });
       worker.postMessage({ job, sound: numbers.get(buffer), channels: copies, rate, settings }, copies.map((d) => d.buffer));
     });
   } catch (err) {
@@ -58,8 +58,10 @@ export async function prepareTuned(project, buffers) {
       let version = versions.get(name);
       if (version) versions.delete(name); // and back in, as the newest
       else {
-        version = {};
-        version.done = tune(buffer, settings).then((b) => { version.buffer = b; });
+        version = { progress: 0 };
+        const mine = version;
+        // Following the pitch is the longer part of the work.
+        mine.done = tune(buffer, settings, (part) => { mine.progress = part * 0.6; }).then((b) => { mine.buffer = b; }, (err) => { console.warn(err); mine.failed = true; });
       }
       versions.set(name, version);
       while (versions.size > KEEP) versions.delete(versions.keys().next().value);
@@ -68,6 +70,22 @@ export async function prepareTuned(project, buffers) {
   }
   await Promise.all(waiting);
 }
+
+// How far the tuned versions this song needs are, from 0 to 1, or null when there is nothing to wait for.
+export function tuningProgress(project, buffers) {
+  const all = [];
+  for (const t of project.tracks.filter(wants)) {
+    const name = JSON.stringify(settingsOf(t, project));
+    for (const id of new Set(t.clips.map((c) => c.audioId))) {
+      const version = made.get(buffers.get(id))?.get(name);
+      if (version && !version.failed) all.push(version.buffer ? 1 : version.progress);
+    }
+  }
+  return all.every((v) => v === 1) ? null : all.reduce((sum, v) => sum + v, 0) / all.length;
+}
+
+// Which recordings are tuned, and how.
+export const tunedParts = (project) => project.tracks.filter(wants).flatMap((t) => t.clips.map((c) => `${c.audioId} ${JSON.stringify(settingsOf(t, project))}`));
 
 // What this track plays for a recording: the tuned version if it wants one and it is ready.
 export function voiceFor(t, project, buffer) {

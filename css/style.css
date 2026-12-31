@@ -625,7 +625,7 @@ kbd { font: 600 9px var(--font); opacity: .55; }
 
   #library { position: absolute; inset: 0; z-index: 9; border: 0; background: var(--bg); }
   .lib-tabs { overflow-x: auto; }
-  .loop { grid-template-columns: 30px minmax(0, 1fr) 68px 26px 40px 30px; height: 48px; }
+  #library .loop { height: 48px; } /* its columns follow the width of the library, above */
 
   .fx { flex-direction: column; overflow: auto; }
   .preset { flex-direction: row; flex-wrap: wrap; justify-content: center; width: auto; border: 0; overflow: visible; }
@@ -804,3 +804,9 @@ meter#mic-level { width: 100%; height: 18px; }
 .autotune .meta { margin: 0; }
 .autotune .check { font-size: 13px; }
 .pane.center > .autotune { flex: none; width: min(460px, 100%); }
+@media (max-width: 340px) {
+  .sheet-nav { padding: 6px 4px; }
+  .sheet-nav .segmented button { min-width: 48px; }
+}
+.autotune h3 { display: flex; justify-content: space-between; gap: 10px; align-self: stretch; }
+.autotune h3 .tuning { color: var(--muted); font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; }

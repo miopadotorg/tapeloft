@@ -1,7 +1,7 @@
 // Audio graph, transport scheduler and offline rendering.
 import { loadSounds } from './sampled.js';
 import { BAR, clipBeats, noteEvents, songEnd } from './model.js';
-import { prepareTuned, tuningKey, voiceFor } from './tuned.js';
+import { prepareTuned, tunedParts, tuningKey, tuningProgress, voiceFor } from './tuned.js';
 import { voice, drum, sample, fadeOut as fadeNow } from './sound.js';
 import { createEffect } from './effects.js';
 import { arpeggiate } from './arp.js';
@@ -387,7 +387,19 @@ export class Engine {
     const key = tuningKey(p) && `${p.id} ${tuningKey(p)} ${this.buffers.size}`;
     if (key === this.tuning) return;
     this.tuning = key;
-    if (key) prepareTuned(p, this.buffers).then(() => { if (this.tuning === key && this.playing && !this.fromMix && !this.holdOff()) this.resync(); });
+    if (!key) return;
+    prepareTuned(p, this.buffers).then(() => { if (this.tuning === key && this.playing && !this.fromMix && !this.holdOff()) this.resync(); });
+    this.onTuning?.();
+  }
+
+  // How far the tuned voices are, from 0 to 1, or null when what you hear is as it should be.
+  tuningProgress() {
+    const p = this.getProject();
+    const made = tuningProgress(p, this.buffers);
+    if (!this.playing || !this.fromMix || !this.mix) return made;
+    // The recording of the song that is playing has to be made again with them as well.
+    if (tunedParts(p).every((part) => this.mix.tuned.includes(part))) return null;
+    return made === null ? 0.5 + (this.rendering?.progress || 0) / 2 : made / 2;
   }
 
   // Whether the recording still sounds something that has been removed.
@@ -418,7 +430,7 @@ export class Engine {
       const key = mixKey(p);
       if (this.rendering?.key !== key) {
         const copy = structuredClone(p);
-        const job = { key, progress: 0, clips: clipsIn(copy) };
+        const job = { key, progress: 0, clips: clipsIn(copy), tuned: tunedParts(copy) };
         this.rendering = job;
         job.done = renderMix(copy, this.buffers, {
           beats: copy.loop.on ? copy.loop.end : 0,
@@ -432,7 +444,7 @@ export class Engine {
       try {
         const buffer = await job.done;
         if (this.rendering === job) {
-          this.mix = { key, buffer, id: p.id, bpm: JSON.parse(key)[1], clips: job.clips };
+          this.mix = { key, buffer, id: p.id, bpm: JSON.parse(key)[1], clips: job.clips, tuned: job.tuned };
           this.rendering = null;
           return;
         }

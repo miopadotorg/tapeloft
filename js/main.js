@@ -182,7 +182,8 @@ async function readyToPlay() {
   // Say so at once: a second press would cancel it.
   const slow = setInterval(() => {
     const done = engine.rendering?.progress;
-    if (preparing) toast(`Getting the song ready… ${done ? `${Math.round(done * 100)}%` : ''}`);
+    const tuning = engine.tuningProgress();
+    if (preparing) toast(tuning === null ? `Getting the song ready… ${done ? `${Math.round(done * 100)}%` : ''}` : `Tuning your voice… ${Math.round(tuning * 100)}%`);
   }, 300);
   try {
     await engine.prepare();
@@ -191,10 +192,28 @@ async function readyToPlay() {
     toast('Could not prepare the song, so it is playing live.');
   }
   clearInterval(slow);
-  if (/^Getting the song/.test($('#toast').textContent)) $('#toast').hidden = true;
+  if (/^(Getting the song|Tuning your voice)/.test($('#toast').textContent)) $('#toast').hidden = true;
   const wanted = preparing;
   preparing = false;
   return wanted;
+}
+
+// Says that a voice is being tuned: in the Autotune card, and over the song while it still plays untuned.
+let watching = 0;
+function watchTuning() {
+  clearInterval(watching);
+  const look = () => {
+    const part = engine.tuningProgress();
+    const label = part === null ? '' : `Tuning… ${Math.round(part * 100)}%`;
+    for (const el of document.querySelectorAll('.autotune .tuning')) el.textContent = label;
+    const note = $('#toast');
+    const ours = /^Tuning your voice/.test(note.textContent);
+    if (part === null) {
+      clearInterval(watching);
+      if (ours && !preparing) note.hidden = true;
+    } else if (engine.playing && !take && (note.hidden || ours)) toast(`Tuning your voice… ${Math.round(part * 100)}%`);
+  };
+  watching = setInterval(look, 200);
 }
 
 function stop() {
@@ -459,6 +478,7 @@ function bind() {
     if (panel) showPanel(panel.dataset.panel);
   });
   $('#project-name').addEventListener('change', (e) => edit(() => { app.project.name = e.target.value.trim() || 'Untitled song'; }));
+  engine.onTuning = watchTuning;
   engine.onState = updateTransport;
   engine.onEnd = () => { timeline.movePlayhead(0, true); updateTransport(); };
   engine.onQuiet = () => { preparing = false; updateTransport(); };

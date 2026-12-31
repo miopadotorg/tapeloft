@@ -885,6 +885,33 @@ await small.setViewportSize({ width: 320, height: 640 });
 await small.waitForTimeout(200);
 assert.ok(await small.evaluate(() => document.querySelector('#export').getBoundingClientRect().right <= innerWidth), 'header fits 320px');
 assert.ok(await small.isHidden('.phone-transport [data-act="sounds"]'));
+// The + of a loop is at the right edge, and its name has the room up to there; no panel is wider than the screen.
+for (const width of [320, 360, 390, 430]) {
+  await small.setViewportSize({ width, height: 640 });
+  const { add, name, cut } = await small.evaluate(async () => {
+    const A = await import('/js/app.js');
+    const T = await import('/js/timeline.js');
+    T.openPanel(null); A.app.side = true; A.app.sideTab = 'loops'; A.refresh();
+    const row = [...document.querySelectorAll('.loop')].find((x) => x.textContent.includes('Four on the floor'));
+    const label = row.querySelector('.loop-name');
+    return { add: row.getBoundingClientRect().right - row.querySelector('.add-one').getBoundingClientRect().right, name: label.textContent, cut: label.scrollWidth > label.clientWidth };
+  });
+  assert.ok(add >= 0 && add < 8, `+ is ${add}px from the edge at ${width}px`);
+  assert.equal(cut, false, `${name} is cut off at ${width}px`);
+  for (const panel of ['source', 'tune', 'effects', 'editor', 'mixer']) {
+    const over = await small.evaluate(async (panel) => {
+      const A = await import('/js/app.js');
+      const T = await import('/js/timeline.js');
+      const M = await import('/js/model.js');
+      A.app.side = false;
+      if (!A.app.project.tracks.some((t) => t.type === 'audio')) A.edit(() => A.app.project.tracks.push(M.newTrack('audio', A.app.project, { name: 'Vocals' })));
+      A.app.trackId = A.app.project.tracks.find((t) => t.type === 'audio').id;
+      T.openPanel(panel);
+      return Math.max(...[...document.querySelectorAll('.sheet-nav, .sheet-nav *, #panel')].map((el) => el.getBoundingClientRect().right));
+    }, panel);
+    assert.ok(over <= width + 0.5, `${panel} reaches ${over}px of ${width}px`);
+  }
+}
 await phone.close();
 step('phone layout sideways and at 320px');
 

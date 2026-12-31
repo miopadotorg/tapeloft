@@ -151,7 +151,42 @@ async function key() {
   step('finds the key of the song');
 }
 
-const results = await Promise.allSettled([takes, singing, key].filter((f) => !process.env.ONLY || f.name === process.env.ONLY).map((f) => f()));
+async function waiting() {
+  const t = await open();
+  // Two minutes of voice, so that tuning takes a while.
+  await t.run(`
+    const rate = 44100; const b = new AudioBuffer({ length: rate * 120, numberOfChannels: 1, sampleRate: rate }); const d = b.getChannelData(0); let phase = 0;
+    for (let i = 0; i < d.length; i++) { phase += 226 / rate; phase -= Math.floor(phase); d[i] = 0.4 * (phase - 0.5); }
+    const p = M.newProject('Test'); p.bpm = 60; const tr = M.newTrack('audio', p, { name: 'Vocals' }); tr.clips.push({ id: 'c', type: 'audio', name: 'Take', recorded: true, start: 0, audioId: 'long', offset: 0, dur: 120, gain: 1, fadeIn: 0, fadeOut: 0 }); p.tracks.push(tr);
+    await A.storeAudio('long', b); await A.openProject(p); T.openPanel('source');`);
+  const watch = () => t.page.evaluate(() => { window.said = []; clearInterval(window.eye); window.eye = setInterval(() => { const el = document.querySelector('#toast'); const card = document.querySelector('.autotune .tuning')?.textContent; if (!el.hidden) window.said.push(el.textContent); if (card) window.said.push(`card ${card}`); }, 40); });
+  const said = () => t.page.evaluate(() => window.said);
+  const settled = () => t.until(`return engine.tuningProgress() === null && document.querySelector('#toast').hidden && !document.querySelector('.autotune .tuning').textContent;`, 40000);
+  for (const mode of ['live', 'smooth']) {
+    await t.run(`localStorage.setItem('tapeloft.playback', '${mode}');`);
+    await t.page.click('[data-autotune="off"]');
+    await t.page.click('.phone-transport [data-act="play"]');
+    await t.until('return engine.playing;', 40000);
+    await watch();
+    await t.page.click(`[data-autotune="${mode === 'live' ? 'hard' : 'soft'}"]`);
+    await t.until('return engine.tuningProgress() !== null;', 3000);
+    await settled();
+    const all = await said();
+    assert.ok(all.some((s) => /^Tuning your voice… \d+%$/.test(s)), `${mode}, over the song: ${JSON.stringify([...new Set(all)])}`);
+    assert.ok(all.some((s) => /^card Tuning… \d+%$/.test(s)), `${mode}, in the card`);
+    assert.equal(await t.run('return engine.playing;'), true);
+    await t.run('engine.pause();');
+  }
+  // What has been made once is there at once.
+  await watch();
+  await t.page.click('[data-autotune="hard"]');
+  await t.page.waitForTimeout(500);
+  assert.equal((await said()).length, 0);
+  await t.context.close();
+  step('says so while a long recording is being tuned');
+}
+
+const results = await Promise.allSettled([takes, singing, key, waiting].filter((f) => !process.env.ONLY || f.name === process.env.ONLY).map((f) => f()));
 for (const r of results) if (r.status === 'rejected') console.error(r.reason);
 if (errors.length) console.error(errors);
 else step('no page errors');
