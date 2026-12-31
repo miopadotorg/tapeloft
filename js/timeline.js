@@ -1,5 +1,5 @@
 // Arrangement view: ruler, track heads, lanes, automation and clip gestures.
-import { BAR, clipBeats, newNoteClip, noteEvents, songEnd, splitClip, uid, clamp, TRACK_COLORS } from './model.js';
+import { BAR, clearBlank, clipBeats, newNoteClip, noteEvents, songEnd, splitClip, uid, clamp, TRACK_COLORS } from './model.js';
 import { app, engine, buffers, begin, end, edit, select, track, clip, snap, refresh } from './app.js';
 import { peerDots } from './collab-panel.js';
 import { AUTOMATION, autoValue } from './engine.js';
@@ -164,6 +164,8 @@ function startClipDrag(e, t, c) {
     render();
   }, () => {
     if (c.type === 'audio' && mode !== 'move' && moved) { fitFades(c); render(); }
+    const home = moved && app.project.tracks.find((x) => x.clips.includes(c));
+    if (home) clearBlank(home, c.start, clipBeats(c, bpm), c);
     end({ audio: true, render: moved });
   });
 }
@@ -265,7 +267,7 @@ export function duplicateClip() {
   const c = clip();
   if (!c) return;
   const copy = { ...structuredClone(c), id: uid(), start: c.start + clipBeats(c, app.project.bpm) };
-  edit(() => { t.clips.push(copy); app.clipId = copy.id; }, { audio: true });
+  edit(() => { clearBlank(t, copy.start, clipBeats(copy, app.project.bpm)); t.clips.push(copy); app.clipId = copy.id; }, { audio: true });
 }
 
 export function splitAtPlayhead() {
@@ -287,7 +289,7 @@ export function pasteClip() {
   const t = track();
   if (!clipboard || !t || t.type !== clipboard.type) return;
   const copy = { ...structuredClone(clipboard.clip), id: uid(), start: Math.max(0, snap(engine.now())) };
-  edit(() => { t.clips.push(copy); app.clipId = copy.id; }, { audio: true });
+  edit(() => { clearBlank(t, copy.start, clipBeats(copy, app.project.bpm)); t.clips.push(copy); app.clipId = copy.id; }, { audio: true });
 }
 
 export function trackMenu(anchor, t) {

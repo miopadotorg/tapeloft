@@ -42,6 +42,7 @@ export function addLoop(loop, { trackId = null, beat = null } = {}) {
       t = newTrack(loop.type, p, { sound: loop.sound, name: soundName(loop.type, loop.sound) });
       p.tracks.push(t);
     }
+    clearBlank(t, c.start, c.length);
     t.clips.push(c);
     app.trackId = t.id;
     app.clipId = c.id;

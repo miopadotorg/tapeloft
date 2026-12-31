@@ -83,8 +83,10 @@ export function upgrade(project) {
 // patterns under its letters is not blank.
 const isBlank = (t, c) => c.type === 'notes' && !c.notes.length && !Object.values(t.slots || {}).some((s) => s.notes.length);
 export const isEmptyTrack = (t) => t.clips.every((c) => isBlank(t, c));
-// Makes room for a new clip: takes away the blank patterns it would cover.
-export function clearBlank(t, start, length) {
+// Makes room for a clip: takes away the blank patterns it covers. `placed` is that clip, if it is on the
+// track already; a blank one moves no other out of the way.
+export function clearBlank(t, start, length, placed = null) {
+  if (placed && isBlank(t, placed)) return;
   t.clips = t.clips.filter((c) => !isBlank(t, c) || c.start >= start + length || c.start + c.length <= start);
 }
 

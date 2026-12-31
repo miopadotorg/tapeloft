@@ -1,5 +1,5 @@
 // Looper: trigger loops live, one per instrument column, locked to the bar.
-import { BAR, newNoteClip, newTrack } from './model.js';
+import { BAR, clearBlank, isEmptyTrack, newNoteClip, newTrack } from './model.js';
 import { app, engine, edit } from './app.js';
 import { PRESETS, voice, drum } from './sound.js';
 import { LOOPS } from './loops.js';
@@ -83,10 +83,16 @@ function addToSong() {
   edit(() => {
     for (const loop of active.values()) {
       let t = p.tracks.find((x) => x.type === loop.type && x.sound === loop.sound);
+      // An empty drum track takes the kit you heard, rather than standing beside a second one.
+      if (!t && loop.type === 'drum') {
+        t = p.tracks.find((x) => x.type === 'drum' && isEmptyTrack(x));
+        if (t) t.sound = loop.sound;
+      }
       if (!t) {
         t = newTrack(loop.type, p, { sound: loop.sound, name: loop.type === 'drum' ? 'Drums' : PRESETS[loop.sound].name });
         p.tracks.push(t);
       }
+      clearBlank(t, start, bars * 4);
       t.clips.push(newNoteClip(start, 1, structuredClone(loop.notes), { name: loop.name, pattern: loop.bars * 4, length: bars * 4 }));
       app.trackId = t.id;
     }

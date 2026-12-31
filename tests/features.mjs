@@ -788,6 +788,49 @@ await until(page, async () => (await import('/js/app.js')).app.project.tracks[0]
 assert.equal((await shape())[0].length, 2);
 step('making a beat uses the empty drum track, and fits every time signature');
 
+// Whatever is put over the blank pattern takes its place: a loop, which is then dragged to bar 3.
+const boxes = () => run('return app.project.tracks.map((t) => t.clips.map((c) => [c.name, c.start]));');
+await newSong();
+await run("app.side = true; app.sideTab = 'loops'; A.refresh();");
+await page.click('.loop:has-text("Head nod") .add-one');
+assert.deepEqual(await boxes(), [[['Head nod', 0]]]);
+const box = await page.locator('.clip').boundingBox();
+const zoom = await run('return app.zoom;');
+await page.mouse.move(box.x + 30, box.y + 40);
+await page.mouse.down();
+await page.mouse.move(box.x + 30 + 4 * zoom, box.y + 40);
+await page.mouse.move(box.x + 30 + 8 * zoom, box.y + 40);
+await page.mouse.up();
+assert.deepEqual(await boxes(), [[['Head nod', 8]]]);
+assert.equal(await page.locator('.clip').count(), 1);
+await run('A.undo(); A.undo();');
+assert.deepEqual(await boxes(), [[['Pattern', 0]]]); // undo brings the blank one back
+// Dragged onto it from later in the song; one it does not reach stays.
+await run("edit(() => { app.project.tracks[0].clips.push(M.newNoteClip(8, 1, [{ p: 0, s: 0, d: 0.25, v: 1 }], { name: 'Mine' }), M.newNoteClip(16, 1, [], { name: 'Later' })); app.clipId = app.project.tracks[0].clips[1].id; });".replace('edit(', "const M = await import('/js/model.js'); edit("));
+const mine = await page.locator('.clip:has-text("Mine")').boundingBox();
+await page.mouse.move(mine.x + 40, mine.y + 40);
+await page.mouse.down();
+await page.mouse.move(mine.x + 40 - 4 * zoom, mine.y + 40);
+await page.mouse.move(mine.x + 40 - 8 * zoom, mine.y + 40);
+await page.mouse.up();
+assert.deepEqual(await boxes(), [[['Mine', 0], ['Later', 16]]]);
+// Pasted and duplicated.
+await run("const T = await import('/js/timeline.js'); T.copyClip(); engine.seek(16); T.pasteClip();");
+assert.deepEqual(await boxes(), [[['Mine', 0], ['Mine', 16]]]);
+await run("const T = await import('/js/timeline.js'); const M = await import('/js/model.js'); edit(() => { app.project.tracks[0].clips.push(M.newNoteClip(20, 1, [])); }); T.duplicateClip();");
+assert.deepEqual(await boxes(), [[['Mine', 0], ['Mine', 16], ['Mine', 20]]]);
+// The looper.
+await newSong();
+await run("(await import('/js/screens.js')).looperDialog();");
+await page.click('.loopcol button >> nth=0');
+await page.waitForTimeout(300);
+await page.click('#looper-add');
+await page.waitForTimeout(200);
+assert.deepEqual(await boxes(), [[['Head nod', 0]]]);
+assert.equal(await run("const { LOOPS } = await import('/js/loops.js'); return app.project.tracks[0].sound === LOOPS.find((l) => l.name === 'Head nod').sound;"), true);
+await closeDialog();
+step('a loop, a pasted, a duplicated or a dragged clip takes the place of a blank pattern');
+
 // Humanize never drifts, and a hit that plays can always be seen and taken away.
 await newSong();
 await run(`const t = app.project.tracks[0]; edit(() => { app.trackId = t.id; app.clipId = t.clips[0].id; t.clips[0].notes = Array.from({ length: 16 }, (_, i) => ({ p: i % 2 ? 3 : 0, s: i / 4, d: 0.25, v: 0.8 })); }); (await import('/js/timeline.js')).openPanel('editor');`);

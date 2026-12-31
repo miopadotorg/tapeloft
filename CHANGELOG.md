@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.8.1
+
+- Fixed: adding a loop to a new song left the empty **Pattern** box under it. The same went for the looper, paste, duplicate, and dragging a clip over an empty pattern
+- Fixed: the looper's **Add to song** made a second Drums track next to an empty one
+
 ## 1.8
 
 - **Autotune**: a switch on the voice page, with Soft, Medium and Hard. It tunes to the song's key, works before or after you record, and never changes the recording, so you can turn it off or change it at any time
