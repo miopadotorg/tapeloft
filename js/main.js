@@ -13,6 +13,8 @@ import { addTrackDialog, keyDialog, songsDialog, settingsDialog, exportDialog, m
 import { openMic } from './recorder.js';
 import { readProjectFile, stemNames } from './files.js';
 import { takeClip } from './takes.js';
+import { readSound, isVideo } from './media.js';
+import { splitPrefs } from './split-prefs.js';
 import { levelVoice, whySilent, audible } from './hear.js';
 import { parseMidi } from './midi.js';
 import { available, markRead } from './collab.js';
@@ -362,8 +364,14 @@ async function importFiles(chosen, { ownTracks = false } = {}) {
         continue;
       }
       if (/\.midi?$/.test(lower)) { await importMidi(file); continue; }
-      const buffer = await decode(await file.arrayBuffer());
+      if (isVideo(file)) toast(`Taking the sound from “${file.name}”…`);
+      const buffer = await readSound(file);
       const name = names[audio.indexOf(file)];
+      if (!apart && splitPrefs().auto && buffer.duration > 20) {
+        await stopRecording();
+        (await import('./splitter.js')).splitterScreen({ buffer, name });
+        continue;
+      }
       let t = !apart && track()?.type === 'audio' && !isVoice(track()) ? track() : null;
       if (!t) {
         t = newTrack('audio', app.project, { name: name.slice(0, 30) || 'Audio' });
@@ -371,9 +379,10 @@ async function importFiles(chosen, { ownTracks = false } = {}) {
       }
       together ??= Math.floor(engine.now() / BAR) * BAR;
       await addAudioClip(t, buffer, name, together);
+      if (isVideo(file)) toast(`Added the sound of “${file.name}”, without the picture.`);
     } catch (err) {
       console.warn(err);
-      toast(err.message?.includes('Tapeloft') ? err.message : `Could not read ${file.name}. Use audio (WAV, MP3, OGG, M4A), MIDI or a Tapeloft project file.`);
+      toast(err.friendly || err.message?.includes('Tapeloft') ? err.message : `Could not read ${file.name}. Use audio (WAV, MP3, OGG, M4A), MP4 video, MIDI or a Tapeloft project file.`);
     }
   }
 }

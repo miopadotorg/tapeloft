@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.6
+
+- MP4, MOV and WebM videos import as sound only, everywhere a sound can be chosen
+- **Split a song** in New track, and **Split into parts** on a clip, put the parts of a song on tracks by themselves and find its tempo. **Split every song I import** does so for each import
+- Splitter: 2, 4 or 7 parts, with lead and backing vocals, kick, snare and cymbals. Parts the song does not have are left out, and silent stretches can be cut
+- The quick split is the first choice on phones, and can take over while the AI model is working
+- Tempos can have one decimal
+
 ## 1.5
 
 - Three buttons at the top of the main screen: **Record voice**, **Play instrument**, **Make a beat**

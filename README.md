@@ -1,6 +1,6 @@
 # Tapeloft
 
-Version 1.5. See [CHANGELOG.md](CHANGELOG.md).
+Version 1.6. See [CHANGELOG.md](CHANGELOG.md).
 
 A multitrack music studio that runs in the browser: an original alternative to online studios such as BandLab. It is a static site with no build step. An optional small server shares it over your Wi-Fi.
 
@@ -35,7 +35,8 @@ Open the hosted address, then **Settings > Test microphone**. It records four se
 - **Mixing:** 14 effects including de-esser, noise gate and One Knob; 30 presets and your own; a preset maker that reads a short description; mixer and AutoMix
 - **Mastering:** 10 presets, intensity, three-band EQ, reference matching and A/B
 - **Ideas:** SongStarter and 24 ready-made beats in eight styles, loops, one-shots, a live looper, tuner and metronome
-- **Splitter:** vocals, drums, bass and the rest, by AI model or a quick split, with mute, solo, speed, pitch, loop and download
+- **Splitter:** a song or the sound of a video into 2, 4 or 7 parts (lead and backing vocals, kick, snare, cymbals, bass, the rest), by AI model or a quick split, with mute, solo, speed, pitch, loop and download. It can also work by itself: one tap or every import goes straight to tracks, with the tempo found
+- **Video files:** MP4, MOV and WebM import as sound only; the picture is never loaded from an ordinary MP4 or MOV
 - **Publish:** cover art, share, a video (of the cover art, or of your own footage from a file or the camera), and a release package (WAV, 3000 px cover, details) for a distributor
 - Export to MP3, WAV or a project file. Import audio, MIDI and project files.
 
@@ -170,6 +171,12 @@ node tests/ai.mjs
 
 ```bash
 node tests/playback.mjs
+```
+
+`tests/media.mjs` imports the small videos in `tests/fixtures/` and splits songs by itself.
+
+```bash
+node tests/media.mjs
 ```
 
 `tests/wifi.mjs` starts the Wi-Fi server and uses it from two addresses, with no setup.

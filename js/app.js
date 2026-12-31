@@ -215,7 +215,7 @@ export function setTempo(bpm) {
   // Hold the playhead in beats while the tempo changes.
   const playing = engine.playing;
   engine.pause();
-  edit(() => { app.project.bpm = clamp(Math.round(bpm) || app.project.bpm, 40, 240); });
+  edit(() => { app.project.bpm = clamp(Math.round(bpm * 10) / 10 || app.project.bpm, 40, 240); });
   if (playing) engine.play();
   refresh();
 }

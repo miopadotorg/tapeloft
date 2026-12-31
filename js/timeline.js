@@ -458,7 +458,7 @@ export function render() {
     return h('div', { class: 'row' }, trackHead(t), lane);
   });
   const zone = h('button', { class: 'dropzone', onclick: () => $('#file').click() },
-    icon('addnote', 26), h('span', {}, 'Drop a loop or an audio/MIDI file'));
+    icon('addnote', 26), h('span', {}, 'Drop a loop, audio, MP4 or MIDI file'));
   acceptLoops(zone, null);
   const { scrollLeft, scrollTop } = root;
   root.replaceChildren(

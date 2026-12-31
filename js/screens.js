@@ -11,6 +11,7 @@ import { openPanel, drawWave, copiedClip } from './timeline.js';
 import { detectPitch, hzToMidi } from './pitch.js';
 import { analyseTone } from './dsp.js';
 import { addInstrument } from './library.js';
+import { SOUND_FILES, readSound } from './media.js';
 import { looperView, stopLooper } from './looper.js';
 
 // A dialog that runs `cleanup` when it closes or is replaced.
@@ -38,6 +39,10 @@ export function addTrackDialog() {
     icon(ic, 30), h('strong', {}, title), h('span', {}, text));
   const tool = (id, title, ic, color, fn) => h('button', { class: 'tool', 'data-tool': id, onclick: fn },
     h('i', { style: `--c:${color}` }, icon(ic, 26)), h('span', {}, title));
+  const splitFile = h('input', {
+    type: 'file', id: 'auto-split-file', hidden: true, accept: SOUND_FILES,
+    onchange: async (e) => { const file = e.target.files[0]; if (file) (await import('./splitter.js')).splitterScreen({ file }); }
+  });
   screen('wide', 'New track', null,
     h('h3', {}, 'Track type'),
     h('div', { class: 'track-types' },
@@ -45,7 +50,9 @@ export function addTrackDialog() {
       card('synth', 'Play instrument', 'Piano, guitar, bass', 'piano', '#1493ff', () => addInstrument('synth')),
       card('drum', 'Make a beat', 'Drum pads', 'drum', '#ff6a13', () => addInstrument('drum')),
       card('sampler', 'Sampler', '16 pads, your sounds', 'sampler', '#b400ff', () => addInstrument('sampler')),
-      card('import', 'Import file', 'Audio, MIDI or project', 'file', '#8592a6', () => $('#file').click())),
+      card('import', 'Import file', 'Audio, MP4, MIDI, project', 'file', '#8592a6', () => $('#file').click()),
+      card('split', 'Split a song', 'A song or MP4 into its parts', 'wave', '#22d3e0', () => splitFile.click())),
+    splitFile,
     h('h3', {}, 'Tools'),
     h('div', { class: 'tools' },
       tool('tune', 'Tune vocals', 'tune', '#2f95ff', done(() => {
@@ -92,7 +99,7 @@ export const recordOffset = () => offset;
 function bringSongDialog(bring) {
   const tempo = h('input', { type: 'number', id: 'bring-bpm', class: 'field-input', min: 40, max: 240, placeholder: '120' });
   const file = h('input', {
-    type: 'file', id: 'bring-files', hidden: true, multiple: true, accept: 'audio/*,.mid,.midi',
+    type: 'file', id: 'bring-files', hidden: true, multiple: true, accept: `${SOUND_FILES},.mid,.midi`,
     onchange: (e) => {
       const files = [...e.target.files];
       if (!files.length) return;
@@ -517,14 +524,14 @@ export async function masteringScreen() {
 
   // Reference matching: move gain and EQ toward the tone and loudness of a track you like.
   const referenceFile = h('input', {
-    type: 'file', accept: 'audio/*', hidden: true, id: 'reference-file',
+    type: 'file', accept: SOUND_FILES, hidden: true, id: 'reference-file',
     onchange: async (e) => {
       const file = e.target.files[0];
       e.target.value = '';
       if (!file) return;
       status.textContent = `Listening to ${file.name}…`;
       try {
-        const reference = analyseTone(await new OfflineAudioContext(1, 1, 44100).decodeAudioData(await file.arrayBuffer()));
+        const reference = analyseTone(await readSound(file));
         const mine = analyseTone(raw);
         const db = (a, b) => 10 * Math.log10((a + 1e-6) / (b + 1e-6));
         const half = (v, limit) => Math.round(clamp(v, -limit, limit) * 2) / 2;

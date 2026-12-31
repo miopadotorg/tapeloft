@@ -3,10 +3,10 @@
 import { detectPitch, hzToMidi } from './pitch.js';
 
 const pause = () => new Promise((r) => setTimeout(r));
-const hann = (n) => Float32Array.from({ length: n }, (_, i) => 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / n));
+export const hann = (n) => Float32Array.from({ length: n }, (_, i) => 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / n));
 
 // In-place radix-2 FFT of size n.
-function makeFft(n) {
+export function makeFft(n) {
   const rev = new Uint32Array(n);
   const bits = Math.log2(n);
   for (let i = 0; i < n; i++) {

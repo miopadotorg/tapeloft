@@ -383,6 +383,15 @@ function audioEditor(t, c) {
       amountSelect('Transpose', 'transpose', Array.from({ length: 25 }, (_, i) => 12 - i).filter(Boolean).map((v) => [v, `${v > 0 ? '+' : ''}${v} st`]), (v) => change('Changing the pitch…', (b) => transpose(b, v))()),
       amountSelect('Stretch', 'stretch', [0.5, 0.75, 0.9, 1.1, 1.25, 1.5, 2].map((v) => [v, `${v}x length`]), (v) => change('Stretching…', (b) => stretch(b, v))()),
       others.length > 0 && h('button', { class: 'btn', disabled: !buf, id: 'merge', onclick: merge }, 'Merge'),
+      h('button', {
+        class: 'btn', disabled: !buf, id: 'split-clip', onclick: async () => {
+          const from = Math.round(c.offset * buf.sampleRate);
+          const to = from + Math.round(c.dur * buf.sampleRate);
+          const part = new AudioBuffer({ length: Math.max(1, to - from), numberOfChannels: buf.numberOfChannels, sampleRate: buf.sampleRate });
+          for (let ch = 0; ch < buf.numberOfChannels; ch++) part.copyToChannel(buf.getChannelData(ch).subarray(from, to), ch);
+          (await import('./splitter.js')).splitterScreen({ buffer: part, name: c.name, clip: c });
+        }
+      }, 'Split into parts'),
       h('button', { class: 'btn', onclick: () => openPanel('tune') }, 'Voice tools'),
       h('label', { class: 'field' }, 'Nudge',
         h('button', { class: 'btn', onclick: () => edit(() => { c.start = Math.max(0, c.start - (0.01 * app.project.bpm) / 60); }, { audio: true }) }, '−10 ms'),

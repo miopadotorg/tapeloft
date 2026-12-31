@@ -5,6 +5,7 @@ import { loadRecorded, offered } from './sampled.js';
 import { uid, isVoice } from './model.js';
 import { levelVoice } from './hear.js';
 import { h, toast, menu } from './dom.js';
+import { SOUND_FILES, readSound } from './media.js';
 import { icon } from './icons.js';
 import { openMic } from './recorder.js';
 import { drawWave, isPhone, isShort } from './timeline.js';
@@ -189,7 +190,7 @@ const PAD_COLORS = ['#1493ff', '#1493ff', '#1493ff', '#1493ff', '#ff9d14', '#ff9
 
 function samplerPads(t) {
   const name = h('strong', {});
-  const file = h('input', { type: 'file', accept: 'audio/*', hidden: true });
+  const file = h('input', { type: 'file', accept: SOUND_FILES, hidden: true });
   const show = () => { name.textContent = `Pad ${selectedPad + 1}: ${t.pads[selectedPad].name}`; };
   const assign = async (buffer, label) => {
     const audioId = uid();
@@ -200,11 +201,11 @@ function samplerPads(t) {
     const [f] = file.files;
     if (!f) return;
     try {
-      const buffer = await new OfflineAudioContext(1, 1, 44100).decodeAudioData(await f.arrayBuffer());
+      const buffer = await readSound(f);
       await assign(buffer, f.name.replace(/\.[^.]+$/, '').slice(0, 24));
     } catch (err) {
       console.warn(err);
-      toast(`Could not read ${f.name}. Use WAV, MP3, OGG or M4A audio.`);
+      toast(`Could not read ${f.name}. Use WAV, MP3, OGG, M4A or MP4.`);
     }
   });
   const sampleButton = h('button', {
