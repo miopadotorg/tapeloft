@@ -324,6 +324,21 @@ assert.ok(await dee.evaluate(() => document.documentElement.scrollWidth <= inner
 if (SHOTS) await dee.screenshot({ path: path.join(SHOTS, 'wifi-phone.png') });
 ok('a phone joins and the panel fits');
 
+// People see each other by opening the page: here the computer says who is there.
+const [eve, flo] = [await person('Eve'), await person('Flo', { viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true })];
+for (const [page, name] of [[eve, 'Eve'], [flo, 'Flo']]) {
+  await page.addInitScript((n) => localStorage.setItem('tapeloft.name', n), name);
+  await page.goto(lan);
+  await page.waitForSelector('.clip');
+}
+await eve.click('#collab');
+await eve.click('.near-person:has-text("Flo")');
+await flo.click('#near-join');
+await until('Flo to be in the song', async () => (await run(flo, 'return collab.status;')) === 'live' && !(await run(flo, 'return !!app.project.cloud.near;')));
+await converged(eve, flo, 'the song shared with a tap');
+await until('Flo to show as in the song', async () => /In this song/.test(await eve.textContent('.near-person:has-text("Flo")')));
+ok('people on the Wi-Fi see each other and share with a tap');
+
 assert.deepEqual(errors, []);
 assert.deepEqual([...new Set(internet)].filter((h) => !/^(fonts\.(googleapis|gstatic)\.com|cdnjs\.cloudflare\.com)$/.test(h)), [], 'sharing reaches nothing on the internet');
 ok('no page errors, and nothing needed the internet');

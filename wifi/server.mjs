@@ -176,6 +176,14 @@ async function handle(req, res) {
         presence(input.channel);
         return reply(res, 200, { data: null });
       }
+      // A word from one open page to another, such as an invitation.
+      if (pathname === '/api/send') {
+        const [from, to] = [input.from, input.to].map((key) => [...connections].find((c) => c.channel === 'nearby' && c.key === key));
+        if (from?.user !== user || !to) throw new Refused('That device is no longer here.', '22023');
+        if (JSON.stringify(input.message ?? null).length > 4000) throw new Refused('That is too long.', '22023');
+        send(to, { event: 'message', from: from.key, message: input.message });
+        return reply(res, 200, { data: null });
+      }
       if (pathname === '/api/list') {
         allow(input.bucket, 'read', input.prefix, user);
         const dir = filePath(input.bucket, input.prefix);

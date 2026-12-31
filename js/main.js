@@ -20,6 +20,7 @@ import { levelVoice, whySilent, audible } from './hear.js';
 import { parseMidi } from './midi.js';
 import { available, markRead } from './collab.js';
 import { joinDialog } from './collab-panel.js';
+import { startNearby } from './nearby.js';
 
 const UNITY = 0.85;
 let take = null;
@@ -554,6 +555,7 @@ async function start() {
   refresh();
   requestAnimationFrame(frame);
   followInvite();
+  startNearby();
 }
 
 function followInvite() {

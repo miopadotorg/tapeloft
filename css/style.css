@@ -810,3 +810,28 @@ meter#mic-level { width: 100%; height: 18px; }
 }
 .autotune h3 { display: flex; justify-content: space-between; gap: 10px; align-self: stretch; }
 .autotune h3 .tuning { color: var(--muted); font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; }
+#near-count { position: absolute; top: -3px; right: -3px; min-width: 16px; height: 16px; border-radius: 8px; background: #1fc16b; color: #000; font-size: 10px; line-height: 16px; }
+.near-list { align-self: stretch; display: flex; flex-direction: column; gap: 6px; }
+.near-person { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 6px 12px 6px 8px; border-radius: 12px; background: var(--raised-2); text-align: left; }
+.near-person:hover:not(:disabled) { background: var(--line-2); }
+.near-person > span { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.near-person strong { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 14px; }
+.near-person small { color: var(--muted); }
+.near-person > b { flex: none; padding: 6px 12px; border-radius: 14px; background: #fff; color: #000; font-size: 12px; }
+.near-person.waiting > b { background: none; color: var(--muted); }
+.near-person.here > b { background: none; color: #1fc16b; font-size: 16px; }
+.near-person:disabled { opacity: 1; cursor: default; }
+.avatar.big { width: 36px; height: 36px; font-size: 16px; line-height: 36px; flex: none; }
+.collab-live .near-me, .collab-live .near-card .check { display: none; }
+.near-none { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 12px; background: var(--raised-2); }
+.near-none .icon { flex: none; color: var(--muted); }
+.near-none .meta { margin: 2px 0 0; overflow-wrap: anywhere; }
+.near-none.ready .icon, .near-none.looking .icon { animation: near-look 1.8s ease-in-out infinite; }
+@keyframes near-look { 50% { color: #1fc16b; } }
+@media (prefers-reduced-motion: reduce) { .near-none .icon { animation: none !important; } }
+.near-me { display: flex; align-items: center; gap: 10px; align-self: stretch; }
+.near-me span { flex: none; font-weight: 600; }
+.near-me .field-input { flex: 1; min-width: 0; }
+.near-offer { display: flex; align-items: center; gap: 12px; font-size: 16px; }
+.steps { margin: 0; padding-left: 20px; display: grid; gap: 6px; }
+.collab-live .near-card { flex: none; }

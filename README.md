@@ -1,6 +1,6 @@
 # Tapeloft
 
-Version 1.8.2. See [CHANGELOG.md](CHANGELOG.md).
+Version 1.9. See [CHANGELOG.md](CHANGELOG.md).
 
 A multitrack music studio that runs in the browser: an original alternative to online studios such as BandLab. It is a static site with no build step. An optional small server shares it over your Wi-Fi.
 
@@ -105,9 +105,27 @@ These are free libraries with one recording for every third note or so, at one l
 
 If playback still crackles, set **Audio buffer** to Large. Phones use it by default.
 
-## Share over Wi-Fi
+## Share with people on your Wi-Fi
 
-Songs, chat, recordings and the community can stay on your own network: one computer keeps them, and the others connect to it over Wi-Fi. No account, no Supabase and no internet service is involved.
+1. Open the Tapeloft site on both devices, on the same Wi-Fi.
+2. Press **Invite**. Everyone on the Wi-Fi with Tapeloft open is listed.
+3. Tap someone. They press **Open**, and you both edit, record and chat in one song.
+
+There is nothing to install and no account.
+
+- **Keep Tapeloft open, with that song, on the device that shares.** Its browser keeps the shared copy. If it is closed or the phone locks, the others keep working, and their changes are sent when it is back.
+- **It needs the internet to find people**, though not to share. A web page cannot search a network, so devices meet first. Each asks a STUN server for the internet address it comes from, turns that into the name and key of a room, and leaves an encrypted hello there. After that they connect directly, and only over local addresses.
+- What others learn: the STUN servers (Google, Cloudflare) and meeting points (EMQX, HiveMQ, Mosquitto) see that your internet address uses this. Songs, names and chat never go through them. Someone who knows your internet address could work out the room and see that a device is there, but cannot connect from outside your network. Turn off **Show me to people on this Wi-Fi** and nothing is sent.
+- The meeting points are free public services meant for testing, with no promise that they stay up. Three are used at once. To use your own, change `NEARBY_MEETING_POINTS` and `NEARBY_STUN` in `js/config.js`; an empty list turns this off.
+- **If you do not see each other:** check that both are on the same Wi-Fi (not mobile data) and that no VPN is on. Guest, school and office Wi-Fi often keep devices apart; a phone hotspot works.
+- Only people you tap can open the song. Others on the Wi-Fi can see your name and device type.
+- The site must be opened over https. The copy inside claude.ai cannot share.
+
+## Share from a computer on your Wi-Fi
+
+This way needs no internet at all, the shared songs stay available while everyone else is away, and it has the community. One computer keeps everything, and the others connect to it.
+
+No account and no Supabase is involved.
 
 1. On a computer (not a phone), install [Node.js](https://nodejs.org) and download Tapeloft.
 2. In the Tapeloft folder, run `node wifi/server.mjs`, or double-click `start-wifi.bat` (Windows) or `start-wifi.command` (Mac).
@@ -124,7 +142,7 @@ Songs, chat, recordings and the community can stay on your own network: one comp
 
 ## Collaboration
 
-Several people can work on one song: invite links, live edits, who is online and on which track, chat, and shared recordings. It works over your Wi-Fi as above, or over the internet with a [Supabase](https://supabase.com) project.
+Several people can work on one song: invite links, live edits, who is online and on which track, chat, and shared recordings. It works on your Wi-Fi in the two ways above, or over the internet with a [Supabase](https://supabase.com) project.
 
 ### Set it up over the internet
 
@@ -153,9 +171,9 @@ Invite links point at the address you opened the app from, so a link made on `lo
 
 ## Community
 
-Over Wi-Fi or with the same Supabase project, **Tools > Community** adds profiles, a feed of published tracks with likes, comments, follows and remixes, direct messages, an opportunities board with submissions, and private cloud songs.
+With a Tapeloft computer on your Wi-Fi or the same Supabase project, **Tools > Community** adds profiles, a feed of published tracks with likes, comments, follows and remixes, direct messages, an opportunities board with submissions, and private cloud songs.
 
-On Wi-Fi it needs no setup, there are no email accounts, and reports are saved in `wifi/data/db.json`.
+On the Wi-Fi computer it needs no setup, there are no email accounts, and reports are saved in `wifi/data/db.json`.
 
 ### Set it up over the internet
 
@@ -226,6 +244,12 @@ node tests/autotune.mjs
 
 ```bash
 node tests/sounds.mjs
+```
+
+`tests/nearby.mjs` lets browsers on one pretend Wi-Fi find each other and share a song, with a meeting point and a STUN server that run in the test.
+
+```bash
+node tests/nearby.mjs
 ```
 
 `tests/wifi.mjs` starts the Wi-Fi server and uses it from two addresses, with no setup.

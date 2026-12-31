@@ -3,22 +3,12 @@
 const STORE = 'tapeloft.wifi';
 const UNREACHABLE = 'Cannot reach the Tapeloft computer. Check that it is running and that you are on the same Wi-Fi.';
 
-export function wifiClient({ persist = true } = {}) {
-  let session = null;
-  if (persist) try { session = JSON.parse(localStorage.getItem(STORE)); } catch { /* storage blocked */ }
-  const channels = new Set();
-
-  const headers = () => (session ? { authorization: `Bearer ${session.token}` } : {});
-  async function request(url, init) {
-    try {
-      const res = await fetch(url, init);
-      const out = await res.json();
-      return { data: out.data ?? null, error: out.error || null, count: out.count ?? null };
-    } catch {
-      return { data: null, error: { message: UNREACHABLE }, count: null };
-    }
-  }
-  const api = (path, input = {}) => request(`/api/${path}`, { method: 'POST', headers: { 'content-type': 'application/json', ...headers() }, body: JSON.stringify(input) });
+// The client over any way of reaching what is shared. `way` has:
+//   call(path, input), put(bucket, path, blob), get(bucket, path) -> { data, error }, url(bucket, path)
+//   live({ channel, key }, onMessage, onLost) -> close, load() and save(session) for who this browser is
+export function sharedClient(way) {
+  let session = way.load();
+  const api = (path, input = {}) => way.call(path, input, session?.token);
 
   const user = () => ({ id: session.id });
   const noEmail = async () => ({ error: { message: 'Email accounts are not used on Wi-Fi.' } });
@@ -35,7 +25,7 @@ export function wifiClient({ persist = true } = {}) {
       const { data, error } = await api('signin');
       if (error) return { error };
       session = data;
-      if (persist) try { localStorage.setItem(STORE, JSON.stringify(session)); } catch { /* storage blocked */ }
+      way.save(session);
       return { data: { user: user() }, error: null };
     },
     updateUser: noEmail, signInWithOtp: noEmail, verifyOtp: noEmail
@@ -70,21 +60,13 @@ export function wifiClient({ persist = true } = {}) {
     return builder;
   }
 
-  const fileUrl = (bucket, path) => `/files/${bucket}/${path}`;
   const storage = {
     from: (bucket) => ({
-      upload: (path, blob) => request(fileUrl(bucket, path), { method: 'POST', headers: headers(), body: blob }),
-      async download(path) {
-        try {
-          const res = await fetch(fileUrl(bucket, path), { headers: headers() });
-          return res.ok ? { data: await res.blob(), error: null } : { data: null, error: { message: 'Not found', statusCode: String(res.status) } };
-        } catch {
-          return { data: null, error: { message: UNREACHABLE } };
-        }
-      },
+      upload: (path, blob) => way.put(bucket, path, blob, session?.token),
+      download: (path) => way.get(bucket, path, session?.token),
       list: (prefix, { limit } = {}) => api('list', { bucket, prefix, limit }),
       remove: (paths) => api('remove', { bucket, paths }),
-      getPublicUrl: (path) => ({ data: { publicUrl: new URL(fileUrl(bucket, path), location.origin).href } })
+      getPublicUrl: (path) => ({ data: { publicUrl: way.url(bucket, path) } })
     })
   };
 
@@ -92,33 +74,64 @@ export function wifiClient({ persist = true } = {}) {
   function channel(name, options = {}) {
     const key = options.config?.presence?.key || Math.random().toString(36).slice(2);
     const listeners = [];
-    let source = null;
+    let stop = null;
     let state = {};
     const self = {
       on(type, filter, callback) { listeners.push({ type, filter, callback }); return self; },
       subscribe(callback = () => {}) {
-        source = new EventSource(`/api/live?${new URLSearchParams({ token: session.token, channel: name, key })}`);
-        source.onmessage = ({ data }) => {
-          const message = JSON.parse(data);
+        stop = way.live({ channel: name, key }, session.token, (message) => {
           if (message.event === 'ready') return callback('SUBSCRIBED');
           if (message.event === 'presence') state = message.state;
           for (const l of listeners) {
-            if (message.event === 'presence' && l.type === 'presence') l.callback();
+            if (message.event === l.type && l.type !== 'postgres_changes') l.callback(message);
             if (message.event !== 'insert' || l.type !== 'postgres_changes' || l.filter.table !== message.table) continue;
             const [column, value] = l.filter.filter?.split('=eq.') || [];
             if (!column || message.row[column] === value) l.callback({ new: message.row });
           }
-        };
-        source.onerror = () => callback('CHANNEL_ERROR'); // It reconnects by itself.
-        channels.add(self);
+        }, () => callback('CHANNEL_ERROR'));
         return self;
       },
       track: (meta) => api('track', { channel: name, key, meta }),
       presenceState: () => state,
-      close() { source?.close(); channels.delete(self); }
+      close() { stop?.(); stop = null; }
     };
     return self;
   }
 
-  return { auth, from, storage, channel, removeChannel: (c) => c.close(), realtime: { setAuth: async () => {} }, rpc: (name, args) => api(`rpc/${name}`, args) };
+  return { call: api, auth, from, storage, channel, removeChannel: (c) => c.close(), realtime: { setAuth: async () => {} }, rpc: (name, args) => api(`rpc/${name}`, args) };
+}
+
+export function wifiClient({ persist = true } = {}) {
+  const headers = (token) => (token ? { authorization: `Bearer ${token}` } : {});
+  async function request(url, init) {
+    try {
+      const res = await fetch(url, init);
+      const out = await res.json();
+      return { data: out.data ?? null, error: out.error || null, count: out.count ?? null };
+    } catch {
+      return { data: null, error: { message: UNREACHABLE }, count: null };
+    }
+  }
+  const fileUrl = (bucket, path) => `/files/${bucket}/${path}`;
+  return sharedClient({
+    call: (path, input, token) => request(`/api/${path}`, { method: 'POST', headers: { 'content-type': 'application/json', ...headers(token) }, body: JSON.stringify(input) }),
+    put: (bucket, path, blob, token) => request(fileUrl(bucket, path), { method: 'POST', headers: headers(token), body: blob }),
+    async get(bucket, path, token) {
+      try {
+        const res = await fetch(fileUrl(bucket, path), { headers: headers(token) });
+        return res.ok ? { data: await res.blob(), error: null } : { data: null, error: { message: 'Not found', statusCode: String(res.status) } };
+      } catch {
+        return { data: null, error: { message: UNREACHABLE } };
+      }
+    },
+    url: (bucket, path) => new URL(fileUrl(bucket, path), location.origin).href,
+    live({ channel, key }, token, onMessage, onLost) {
+      const source = new EventSource(`/api/live?${new URLSearchParams({ token, channel, key })}`);
+      source.onmessage = ({ data }) => onMessage(JSON.parse(data));
+      source.onerror = onLost; // It reconnects by itself.
+      return () => source.close();
+    },
+    load() { if (persist) try { return JSON.parse(localStorage.getItem(STORE)); } catch { /* storage blocked */ } return null; },
+    save(session) { if (persist) try { localStorage.setItem(STORE, JSON.stringify(session)); } catch { /* storage blocked */ } }
+  });
 }

@@ -1,4 +1,5 @@
-// Shared songs, through Supabase on the internet or through a Tapeloft computer on the same Wi-Fi.
+// Shared songs: through Supabase on the internet, through a Tapeloft computer on the same Wi-Fi, or straight
+// from the browser of whoever shares it to people nearby (nearsong.js), which then stands in for the server.
 //
 // The server keeps one ordered log of changes per song. Each browser holds `base` (the song as far as the
 // log has been read), `pending` (its own changes not yet in the log) and the song on screen, which is
@@ -11,6 +12,8 @@ import { diff, apply } from './diff.js';
 import * as storage from './storage.js';
 import { encodeWav, isHosted } from './files.js';
 import { toast } from './dom.js';
+import { displayName } from './names.js';
+import { myId, myName, directAvailable } from './nearby.js';
 
 const LIBRARY = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.js';
 const PEER_COLORS = ['#ff5d73', '#ffb014', '#1fc16b', '#22d3e0', '#2f95ff', '#b46bff', '#ff8a3d', '#8ddc4a'];
@@ -23,9 +26,9 @@ export const onWifi = () => Boolean(config.WIFI);
 export const configured = () => onWifi() || Boolean(config.SUPABASE_URL && config.SUPABASE_KEY);
 export const available = () => configured() && !isHosted();
 
-const blank = () => ({ status: 'off', songId: null, role: null, userId: null, code: null, members: [], online: [], messages: [], unread: 0, error: '' });
+const blank = () => ({ status: 'off', songId: null, role: null, near: false, userId: null, code: null, members: [], online: [], messages: [], unread: 0, error: '' });
 export const collab = blank();
-export const tabId = uid();
+export const tabId = myId;
 
 const listeners = new Set();
 export const onCollab = (fn) => listeners.add(fn);
@@ -34,15 +37,10 @@ const emit = () => listeners.forEach((fn) => fn());
 export const colorFor = (id) => PEER_COLORS[[...String(id)].reduce((n, c) => (n * 31 + c.charCodeAt(0)) >>> 0, 0) % PEER_COLORS.length];
 export const peers = () => collab.online.filter((p) => p.key !== tabId);
 // On Wi-Fi the link names the computer's network address, even if the owner opened it as localhost.
-export const inviteLink = () => (collab.code ? `${config.WIFI_URL || `${location.origin}${location.pathname}`}?join=${collab.code}` : '');
+export const inviteLink = () => (collab.code && !collab.near ? `${config.WIFI_URL || `${location.origin}${location.pathname}`}?join=${collab.code}` : '');
 export const wifiAddress = () => config.WIFI_URL || `${location.origin}/`;
 
-export function displayName(next) {
-  try {
-    if (next !== undefined) localStorage.setItem('tapeloft.name', next);
-    return localStorage.getItem('tapeloft.name') || '';
-  } catch { return next || ''; }
-}
+export { displayName };
 
 // ---- Client ----
 let clientPromise;
@@ -70,8 +68,8 @@ const must = ({ data, error }) => {
   return data;
 };
 
-export async function signIn() {
-  const db = await client();
+export async function signIn(using) {
+  const db = await (using || client());
   const { data } = await db.auth.getSession();
   if (data.session) return { db, user: data.session.user };
   const result = await db.auth.signInAnonymously();
@@ -352,7 +350,7 @@ export async function sendMessage(text) {
 function announce(s) {
   if (!s.channel || !s.joined) return;
   s.announced = app.trackId;
-  s.channel.track({ user_id: s.userId, name: displayName() || 'Someone', track: app.trackId });
+  s.channel.track({ user_id: s.userId, name: myName(), track: app.trackId });
 }
 
 function listen(s) {
@@ -384,20 +382,20 @@ function listen(s) {
 let session = null;
 
 // `shadow` is the song as the server and the pending changes already have it.
-async function connect(songId, shadow = structuredClone(app.project)) {
+async function connect(songId, shadow = structuredClone(app.project), near = !!app.project.cloud?.near) {
   disconnect();
   const s = session = {
-    songId, shadow, pending: loadPending(songId), base: null, seq: 0, snapshotSeq: 0,
+    songId, shadow, near, pending: loadPending(songId), base: null, seq: 0, snapshotSeq: 0,
     ready: false, sending: false, reading: Promise.resolve(), uploaded: new Set()
   };
-  Object.assign(collab, blank(), { status: 'connecting', songId });
+  Object.assign(collab, blank(), { status: 'connecting', songId, near });
   emit();
   await start(s);
 }
 
 async function start(s) {
   try {
-    const { db, user } = await signIn();
+    const { db, user } = await signIn(s.near && (await import('./nearsong.js')).clientOf(s.songId));
     if (s !== session) return;
     s.db = db;
     s.userId = collab.userId = user.id;
@@ -458,6 +456,7 @@ async function unlink(s, message) {
   s.lost = true;
   try { localStorage.removeItem(pendingKey(s.songId)); } catch { /* storage blocked */ }
   disconnect();
+  if (s.near) import('./nearsong.js').then((m) => m.forget(s.songId));
   delete app.project.cloud;
   await flushSave();
   refresh();
@@ -466,9 +465,10 @@ async function unlink(s, message) {
 const lostAccess = (s) => { unlink(s, 'You no longer have access to this shared song. Your copy stays in this browser.'); };
 
 // ---- Actions ----
-export async function shareSong(name) {
-  displayName(name);
-  const { db } = await signIn();
+// near: straight from this browser to people nearby, with no server.
+export async function shareSong(name, { near = false } = {}) {
+  if (!near) displayName(name);
+  const { db } = await signIn(near && (await import('./nearsong.js')).newHostClient());
   const project = app.project;
   const snapshot = structuredClone(project);
   delete snapshot.id;
@@ -476,7 +476,7 @@ export async function shareSong(name) {
   const [made] = must(await db.rpc('create_song', { p_snapshot: snapshot, p_name: name }));
   // Upload recordings before anyone can have the link.
   await uploadAudio({ db, songId: made.song_id, uploaded: new Set() }, audioIds(snapshot.tracks));
-  project.cloud = { id: made.song_id };
+  project.cloud = near ? { id: made.song_id, near } : { id: made.song_id };
   if (app.project !== project) return;
   await flushSave();
   // Edits made while this was uploading are the difference from the snapshot.
@@ -484,14 +484,19 @@ export async function shareSong(name) {
   if (session) capture(session);
 }
 
-export async function joinSong(code, name) {
-  displayName(name);
-  const { db } = await signIn();
+// near: { song, device }, for a song that someone nearby shares from their browser.
+export async function joinSong(code, name, { near = null } = {}) {
+  if (!near) displayName(name);
+  const { db } = await signIn(near && (await import('./nearsong.js')).guestOf(near.song, near.device));
   const songId = must(await db.rpc('join_song', { p_code: code, p_name: name }));
   const song = must(await db.from('songs').select('snapshot,snapshot_seq').eq('id', songId).single());
   const project = song.snapshot;
   for (const row of await readLog(db, songId, song.snapshot_seq)) apply(project, row.ops);
-  Object.assign(project, { id: `shared-${songId}`, cloud: { id: songId }, metronome: false, countIn: false });
+  // A copy kept from an earlier visit stays: it may have changes of its own.
+  let id = `shared-${songId}`;
+  const kept = await storage.get('projects', id);
+  if (kept && !kept.cloud) id += `-${uid()}`;
+  Object.assign(project, { id, cloud: near ? { id: songId, near: true } : { id: songId }, metronome: false, countIn: false });
   await openProject(project);
 }
 
@@ -509,7 +514,9 @@ export async function resetInvite() {
 
 export async function leaveSong() {
   const s = session;
-  must(await s.db.from('song_members').delete().eq('song_id', s.songId).eq('user_id', s.userId));
+  try {
+    must(await s.db.from('song_members').delete().eq('song_id', s.songId).eq('user_id', s.userId));
+  } catch (err) { if (!s.near) throw err; } // The device it is shared from may be gone for good.
   await unlink(s, 'You left this song. Your copy stays in this browser.');
 }
 
@@ -552,7 +559,7 @@ hooks.closing = () => {
 };
 hooks.opened = () => {
   const id = app.project.cloud?.id;
-  if (id && available()) connect(id);
+  if (id && (app.project.cloud.near ? directAvailable() : available())) connect(id);
 };
 onChange(() => { if (session && session.announced !== app.trackId) announce(session); });
 addEventListener('pagehide', () => { if (session) capture(session); });

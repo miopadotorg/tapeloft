@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.9
+
+- **See who is on your Wi-Fi.** Open the Tapeloft site on two devices on the same Wi-Fi and they show up under **Invite**. Tap a name, they press **Open**, and you edit, record and chat in one song. Nothing to install, no link to send
+- The song goes straight from device to device. The one who shares keeps the shared copy, and sharing goes on after a reload
+- A green number on **Invite** shows how many people are near. You can change your name or hide yourself there
+- The Wi-Fi computer (`wifi/server.mjs`) has the same list, with no internet needed
+- Fixed: joining a song again after leaving it no longer replaces the copy you kept
+
 ## 1.8.2
 
 - Autotune says **Tuning your voice…** with a percentage while a long recording is being tuned, instead of playing it untuned without a word

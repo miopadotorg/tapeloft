@@ -4,6 +4,8 @@ import {
   collab, onCollab, configured, peers, colorFor, inviteLink, displayName, shareSong, joinSong,
   sendMessage, removeMember, resetInvite, leaveSong, stopSharing, markRead, onWifi, wifiAddress
 } from './collab.js';
+import { nearbyAvailable } from './nearby.js';
+import { nearbyCard } from './nearby-panel.js';
 import { isHosted } from './files.js';
 import { $, h, modal, toast } from './dom.js';
 
@@ -53,10 +55,22 @@ function notice(title, text) {
 }
 
 function startView() {
+  if (!configured()) {
+    return {
+      el: h('div', { class: 'pane collab-start' }, nearbyCard(),
+        h('section', { class: 'card' },
+          h('h3', {}, 'How it works'),
+          h('ol', { class: 'steps' },
+            h('li', {}, 'Open Tapeloft on both devices, on the same Wi-Fi.'),
+            h('li', {}, 'Tap the other person. They press Open.'),
+            h('li', {}, 'You both edit, record and chat in one song.')),
+          h('p', { class: 'meta' }, 'The song goes straight from your device to theirs. Keep Tapeloft open on yours while you work together: it keeps the shared copy.')))
+    };
+  }
   const name = nameField();
   const link = h('input', { class: 'field-input', id: 'collab-code', placeholder: 'Paste an invite link', 'aria-label': 'Invite link' });
   return {
-    el: h('div', { class: 'pane collab-start' },
+    el: h('div', { class: 'pane collab-start' }, nearbyCard(),
       h('section', { class: 'card' },
         h('h3', {}, 'Work on this song together'),
         h('p', { class: 'meta' }, 'Share it to get an invite link. Anyone with the link can edit the song, hear its recordings and chat.'),
@@ -95,7 +109,9 @@ function liveView() {
   const update = () => {
     status.textContent = collab.error || STATUS[collab.status] || '';
     status.dataset.status = collab.status;
+    if (collab.near && collab.role !== 'owner' && collab.status === 'offline') status.textContent = `${collab.members.find((m) => m.role === 'owner')?.name || 'The device this song is shared from'} is out of reach. Keep working: your changes are sent when it is back.`;
     link.value = inviteLink();
+    invite.hidden = !link.value;
     const online = new Set(peers().map((p) => p.user_id).concat(collab.userId));
     const owner = collab.role === 'owner';
     people.replaceChildren(...collab.members.map((m) => h('div', { class: `person${online.has(m.user_id) ? ' online' : ''}` },
@@ -104,8 +120,10 @@ function liveView() {
       h('small', {}, `${m.role === 'owner' ? 'Owner' : 'Editor'}${online.has(m.user_id) ? ', online' : ''}`),
       owner && m.role !== 'owner' && confirmed('Remove', 'Confirm', () => removeMember(m.user_id), { class: 'btn' }))));
     // Rebuild these only when the role changes, so a half-pressed confirm button survives.
-    if (collab.role && collab.role !== managing) {
-      managing = collab.role;
+    // Without an answer from the device it is on, a song can still be left.
+    const role = collab.role || (collab.near && collab.status === 'offline' ? 'editor' : null);
+    if (role && role !== managing) {
+      managing = role;
       manage.replaceChildren(...(owner
         ? [confirmed('New invite link', 'Old link will stop working', resetInvite, { class: 'btn' }),
           confirmed('Stop sharing', 'Delete the shared copy', stopSharing, { class: 'btn', id: 'collab-stop' })]
@@ -120,15 +138,14 @@ function liveView() {
       log.scrollTop = log.scrollHeight;
     }
   };
-  const el = h('div', { class: 'pane collab-live' },
-    h('section', {}, status,
-      h('div', { class: 'invite' }, link, action('Copy link', async () => {
+  const invite = h('div', { class: 'invite' }, link, action('Copy link', async () => {
         try {
           await navigator.clipboard.writeText(link.value);
           toast('Invite link copied.');
         } catch { link.select(); toast('Press Ctrl+C to copy the link.'); }
-      })),
-      people, manage),
+      }));
+  const el = h('div', { class: 'pane collab-live' },
+    h('section', {}, status, invite, people, nearbyCard(), manage),
     h('section', { class: 'chat' }, log,
       h('form', { onsubmit: send }, text, h('button', { class: 'pill white', id: 'chat-send' }, 'Send'))));
   // The log can only be scrolled once it is on screen.
@@ -136,10 +153,10 @@ function liveView() {
   return { el, update };
 }
 
-const kind = () => (isHosted() ? 'hosted' : !configured() ? 'setup' : collab.songId ? 'live' : 'start');
+const kind = () => (isHosted() ? 'hosted' : collab.songId ? 'live' : configured() || nearbyAvailable() ? 'start' : 'setup');
 const VIEWS = {
-  hosted: () => notice('Sharing needs your own copy', 'The copy of Tapeloft inside Claude cannot share. To share over your Wi-Fi, download Tapeloft to a computer and start it with: node wifi/server.mjs'),
-  setup: () => notice('Sharing is not started', 'To share over your Wi-Fi, start Tapeloft on a computer with: node wifi/server.mjs. To share over the internet instead, add a Supabase project to js/config.js.'),
+  hosted: () => notice('Sharing needs your own copy', 'The copy of Tapeloft inside Claude cannot share. Open the Tapeloft website instead: people on your Wi-Fi who have it open show up there.'),
+  setup: () => notice('Sharing is not started', 'Seeing people on your Wi-Fi needs a secure (https) address. Or start Tapeloft on a computer with: node wifi/server.mjs. To share over the internet, add a Supabase project to js/config.js.'),
   start: startView,
   live: liveView
 };
