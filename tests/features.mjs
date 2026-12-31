@@ -740,6 +740,28 @@ await page.click('#record-notes');
 await page.waitForSelector('#panel .coach');
 step('make buttons, written parts and the record question');
 
+// A voice goes on a Vocals track, never on top of an imported beat.
+await evaluate(async () => {
+  const { newProject } = await import('/js/model.js');
+  await (await import('/js/app.js')).openProject(newProject('Voice'));
+});
+const layout = () => run('return app.project.tracks.map((t) => [t.name, t.clips.map((c) => c.name)]);');
+const clipTotal = (n) => until(page, async (want) => (await import('/js/app.js')).app.project.tracks.reduce((sum, t) => sum + t.clips.length, 0) === want, n);
+await page.setInputFiles('#file', { ...stems[0], name: 'My beat.wav' });
+await clipTotal(1);
+for (const [button, n] of [['#record', 2], ['[data-make="audio"]', 3]]) {
+  await page.click(button);
+  if (n === 3) await page.click('.mic-button');
+  await until(page, async () => (await import('/js/app.js')).app.recording);
+  await page.waitForTimeout(700);
+  await page.click('#record');
+  await clipTotal(n);
+}
+await page.setInputFiles('#file', { ...stems[1], name: 'Other beat.wav' });
+await clipTotal(4);
+assert.deepEqual(await layout(), [['My beat', ['My beat']], ['Vocals', ['Take']], ['Vocals 2', ['Take']], ['Other beat', ['Other beat']]]);
+step('voice records on a Vocals track, apart from imported beats');
+
 // A phone held sideways: the panel gets the whole space, whatever the phone's width.
 const phone = await browser.newContext({ viewport: { width: 915, height: 412 }, hasTouch: true, isMobile: true });
 const small = await phone.newPage();

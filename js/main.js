@@ -1,5 +1,5 @@
 // App shell: header, transport, recording, import and shortcuts.
-import { BAR, newNoteClip, newProject, newTrack, uid, clamp, keyName } from './model.js';
+import { BAR, newNoteClip, newProject, newTrack, uid, clamp, keyName, voiceName, isVoice, canRecordVoice } from './model.js';
 import { app, engine, buffers, hooks, edit, begin, end, track, onChange, refresh, undo, redo, flushSave, storeAudio, openProject, demoProject, setTempo } from './app.js';
 import * as storage from './storage.js';
 import { $, h, toast, menu, modal } from './dom.js';
@@ -164,10 +164,12 @@ async function toggleRecord() {
   if (arming) { preparing = false; return updateTransport(); } // pressed again: never mind
   let t = track();
   if (!t) {
-    t = newTrack('audio', app.project);
+    t = newTrack('audio', app.project, { name: voiceName(app.project) });
     edit(() => { app.project.tracks.push(t); app.trackId = t.id; });
   }
   if (t.type !== 'audio' && !['source', 'midi'].includes(app.panel)) return askWhatToRecord(t);
+  // The selected track holds an imported beat or song: the voice gets a track of its own.
+  if (t.type === 'audio' && !canRecordVoice(t)) t = makeSomething('audio');
   arming = true;
   try {
     engine.wake();
@@ -229,9 +231,9 @@ async function stopRecording() {
       const seconds = ((loop.end - loop.start) * 60) / bpm;
       if (looped && buffer.duration > seconds * 1.15) {
         const c = await takeClip(buffer, seconds, loop.start, Math.max(1, Math.round((loop.end - loop.start) / (sig || 4))));
-        edit(() => { t.clips.push(c); app.trackId = t.id; app.clipId = c.id; app.panel = 'editor'; }, { audio: true });
+        edit(() => { nameVoice(t); t.clips.push(c); app.trackId = t.id; app.clipId = c.id; app.panel = 'editor'; }, { audio: true });
         toast(`Kept ${c.takes.length} takes. Choose the best bars in the Editor.`);
-      } else await addAudioClip(t, buffer, 'Take', beat);
+      } else await addAudioClip(t, buffer, 'Take', beat, true);
     }
   } else {
     const notes = recording.notes;
@@ -248,11 +250,16 @@ async function stopRecording() {
   refresh();
 }
 
-async function addAudioClip(t, buffer, name, start) {
+// Empty tracks from earlier versions were all called "Audio".
+function nameVoice(t) {
+  if (!t.clips.length && t.name === 'Audio') t.name = voiceName(app.project);
+}
+
+async function addAudioClip(t, buffer, name, start, recorded = false) {
   const audioId = uid();
   await storeAudio(audioId, buffer);
-  const c = { id: uid(), type: 'audio', name, start, audioId, offset: 0, dur: buffer.duration, gain: 1, fadeIn: 0, fadeOut: 0 };
-  edit(() => { t.clips.push(c); app.trackId = t.id; app.clipId = c.id; }, { audio: true });
+  const c = { id: uid(), type: 'audio', name, start, audioId, offset: 0, dur: buffer.duration, gain: 1, fadeIn: 0, fadeOut: 0, ...(recorded ? { recorded } : {}) };
+  edit(() => { if (recorded) nameVoice(t); t.clips.push(c); app.trackId = t.id; app.clipId = c.id; }, { audio: true });
 }
 
 // ---- Import ----
@@ -302,9 +309,9 @@ async function importFiles(chosen, { ownTracks = false } = {}) {
       if (/\.midi?$/.test(lower)) { await importMidi(file); continue; }
       const buffer = await decode(await file.arrayBuffer());
       const name = names[audio.indexOf(file)];
-      let t = !apart && track()?.type === 'audio' ? track() : null;
+      let t = !apart && track()?.type === 'audio' && !isVoice(track()) ? track() : null;
       if (!t) {
-        t = newTrack('audio', app.project, apart ? { name: name.slice(0, 30) } : {});
+        t = newTrack('audio', app.project, { name: name.slice(0, 30) || 'Audio' });
         edit(() => app.project.tracks.push(t));
       }
       together ??= Math.floor(engine.now() / BAR) * BAR;

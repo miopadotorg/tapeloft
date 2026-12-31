@@ -7,6 +7,7 @@
 - The red button asks what you want to record when the keys or pads are not on screen
 - Fixed small screens: mixer and sound library names, the note editor held sideways, bigger switches and Fx buttons, the add button no longer covering the drop box
 - Coming from BandLab: **Songs > Coming from BandLab?** makes a new song from the tracks you downloaded, one track per file, with the tempo you give
+- Fixed: voice recordings go on a **Vocals** track. They used to go on one called Audio, or on top of a beat you had imported
 - Fixed: importing several audio files at once stacked them all on one track
 
 ## 1.4.2

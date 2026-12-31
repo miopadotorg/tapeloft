@@ -1,6 +1,6 @@
 // The sound library: instruments, packs, loops and one-shots.
 import { offered } from './sampled.js';
-import { BAR, NOTE_NAMES, newNoteClip, newTrack } from './model.js';
+import { BAR, NOTE_NAMES, newNoteClip, newTrack, voiceName } from './model.js';
 import { app, engine, edit, track, refresh } from './app.js';
 import { PRESETS, KITS } from './sound.js';
 import { LOOPS, SHOTS } from './loops.js';
@@ -49,6 +49,7 @@ export function addLoop(loop, { trackId = null, beat = null } = {}) {
 }
 
 export function addInstrument(type, sound, name) {
+  if (type === 'audio') name ||= voiceName(app.project);
   const t = newTrack(type, app.project, { ...(sound ? { sound } : {}), ...(name ? { name } : {}) });
   edit(() => { app.project.tracks.push(t); app.trackId = t.id; app.clipId = null; app.panel = 'source'; });
   return t;

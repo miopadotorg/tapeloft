@@ -11,6 +11,18 @@ export const inKey = (key, midi) => key.root < 0 || SCALES[key.scale].includes((
 export const uid = () => Math.random().toString(36).slice(2, 10);
 export const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 
+// Voice goes on "Vocals", then "Vocals 2"; imported sound keeps to tracks of its own.
+export function voiceName(project) {
+  const taken = new Set(project.tracks.map((t) => t.name));
+  let name = 'Vocals';
+  for (let n = 2; taken.has(name); n++) name = `Vocals ${n}`;
+  return name;
+}
+const isTake = (c) => c.recorded || c.takes || /^Take/.test(c.name);
+export const isVoice = (t) => t?.type === 'audio' && (t.clips.length ? t.clips.some(isTake) : /^(vocals|voice)/i.test(t.name));
+// A track the microphone may record on: empty, or already holding recordings.
+export const canRecordVoice = (t) => t?.type === 'audio' && (!t.clips.length || isVoice(t));
+
 export function newTrack(type, project, extra = {}) {
   const n = project.tracks.length;
   const names = { drum: 'Drums', synth: 'Keys', audio: 'Audio', sampler: 'Sampler' };
