@@ -90,7 +90,11 @@ export function clearBlank(t, start, length) {
 
 export const clipBeats = (clip, bpm) => (clip.type === 'audio' ? (clip.dur * bpm) / 60 : clip.length);
 
-// Expand a note clip (which repeats its pattern) into clip-relative events.
+// Where a note was before Humanize moved it. If it was edited since, that is where it is now.
+export const homeOf = (n) => (n.was?.s === n.s ? n.was.s0 : n.s);
+
+// Expand a note clip (which repeats its pattern) into clip-relative events. `home` is the beat the note
+// belongs to, which decides whether it swings.
 export function noteEvents(clip) {
   const out = [];
   const { pattern, offset, length } = clip;
@@ -99,7 +103,7 @@ export function noteEvents(clip) {
       if (n.s >= pattern) continue;
       const s = rep * pattern + n.s - offset;
       if (s < -1e-6 || s >= length - 1e-6) continue;
-      out.push({ p: n.p, s: Math.max(0, s), d: Math.min(n.d, length - s), v: n.v });
+      out.push({ p: n.p, s: Math.max(0, s), d: Math.min(n.d, length - s), v: n.v, home: s + homeOf(n) - n.s });
     }
   }
   return out;

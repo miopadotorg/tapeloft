@@ -1,5 +1,5 @@
 // Clip editors: drum step grid, piano roll and audio clip settings.
-import { BAR, clipBeats, uid, clamp, inKey } from './model.js';
+import { BAR, clipBeats, uid, clamp, homeOf, inKey } from './model.js';
 import { app, engine, buffers, begin, end, edit, track, clip, storeAudio } from './app.js';
 import { laneNames, PRESETS } from './sound.js';
 import { h, drag, slider, toast } from './dom.js';
@@ -51,7 +51,7 @@ function lengthSelect(c) {
 export function humanize(c, random = Math.random) {
   const about = (most) => (random() + random() - 1) * most; // small changes are likelier than big ones
   for (const n of c.notes) {
-    const s = n.was?.s === n.s ? n.was.s0 : n.s;
+    const s = homeOf(n);
     const v = n.was?.v === n.v ? n.was.v0 : n.v;
     n.s = Math.min(Math.max(s, c.pattern - 0.05), Math.max(0, s + about(0.035)));
     n.v = Math.min(1, Math.max(0.15, v + about(0.14)));

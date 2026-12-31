@@ -262,7 +262,7 @@ function scheduleSpan(g, project, buffers, { from, to, time, overlap, hardStop =
       for (const n of track.type === 'synth' ? arpeggiate(notes, track.arp, clip.start) : notes) {
         const beat = clip.start + n.s;
         if (beat < from - 1e-6 || beat >= to - 1e-6) continue;
-        const offbeat = Math.abs(((beat * 4) % 2) - 1) < 0.01;
+        const offbeat = Math.abs((((clip.start + (n.home ?? n.s)) * 4) % 2) - 1) < 0.01;
         const t = time + (beat - from) * spb + (offbeat ? project.swing * spb / 12 : 0);
         if (track.type === 'drum') {
           voices.add(drum(g.ctx, chain.input, track.sound, n.p, t, n.v));

@@ -118,8 +118,33 @@ async function arpeggiator() {
   assert.ok(moved.some((m) => Math.abs(m) > 0.001) && moved.every((m) => Math.abs(m) < 0.04), `moved ${moved}`);
   await t.run('A.undo();');
   assert.deepEqual(await t.run('return app.project.tracks[0].clips[0].notes.map((n) => n.s);'), [0, 0.5, 1, 1.5, 2, 2.5, 3, 3.5]);
+  // Humanized notes still swing: the gap to the same song without swing is a twelfth of a beat on every
+  // second sixteenth, also in a clip that was cut and repeats, and nothing on the others.
+  const swung = await t.run(`
+    const { newProject, newTrack, newNoteClip } = await import('/js/model.js');
+    const { renderMix } = await import('/js/engine.js');
+    const { humanize } = await import('/js/editors.js');
+    const p = newProject();
+    p.bpm = 60;
+    const track = newTrack('drum', p);
+    const c = newNoteClip(0, 1, [0.5, 1.25, 2, 3.75].map((s) => ({ p: 1, s, d: 0.25, v: 1 })), { length: 7, offset: 1 });
+    for (let i = 0; i < 5; i++) humanize(c);
+    track.clips.push(c);
+    p.tracks.push(track);
+    const onsets = async (swing) => {
+      p.swing = swing;
+      const b = await renderMix(p, new Map());
+      const d = b.getChannelData(0);
+      const out = [];
+      for (const s of [0.25, 1, 2.75, 3.5, 4.25, 5, 6.75]) for (let i = Math.floor((s - 0.1) * b.sampleRate); i < d.length; i++) if (Math.abs(d[i]) > 0.02) { out.push(i / b.sampleRate); break; }
+      return out;
+    };
+    const straight = await onsets(0);
+    return (await onsets(1)).map((x, i) => x - straight[i]);`);
+  assert.equal(swung.length, 7);
+  swung.forEach((late, i) => assert.ok(Math.abs(late - ([0, 2, 4, 6].includes(i) ? 1 / 12 : 0)) < 0.004, `swing ${swung}`));
   await t.context.close();
-  step('arpeggiator and humanize');
+  step('arpeggiator, humanize and swing');
 }
 
 async function mastering() {
