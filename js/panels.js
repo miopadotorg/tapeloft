@@ -142,11 +142,11 @@ function effectCard(t, f, index) {
   const def = EFFECTS[f.type];
   const set = (key, v) => { f.p[key] = v; t.preset = null; engine.sync(); };
   const controls = def.knobs.map(([key, label, , format]) => {
-    const opts = { id: `fx-${f.type}-${key}`, format, onstart: begin, oninput: (v) => set(key, v), onend: () => end({ render: false }) };
+    const opts = { id: `fx-${f.type}-${key}`, format, onstart: begin, oninput: (v) => set(key, v), onend: () => end({ render: false }), line: key === def.main };
     // Phones get full-width sliders, larger screens get knobs.
     return isPhone.matches ? slider(label, { ...opts, min: 0, max: 1, step: 0.01, value: f.p[key] }) : knob(label, f.p[key], opts);
   });
-  return h('article', { class: `effect${f.on ? '' : ' off'}`, 'data-effect': f.type, style: `--c:${def.hue}` },
+  return h('article', { class: `effect${f.on ? '' : ' off'}${def.pedal ? ' pedal' : ''}`, 'data-effect': f.type, style: `--c:${def.hue}` },
     h('header', {},
       h('button', {
         class: 'switch', role: 'switch', 'aria-checked': String(f.on), 'aria-label': `${def.name} on`,
@@ -164,7 +164,8 @@ function effectCard(t, f, index) {
     def.select && h('label', { class: 'effect-select' }, h('span', {}, def.select[1]),
       h('select', { value: f.p[def.select[0]], onchange: (e) => edit(() => { f.p[def.select[0]] = e.target.value; t.preset = null; }) },
         ...def.select[2].map((o) => h('option', { value: o }, o)))),
-    h('div', { class: `knobs n${def.knobs.length}` }, ...controls));
+    ...(def.main && !isPhone.matches ? [controls.shift()] : []),
+    controls.length ? h('div', { class: `knobs n${controls.length}` }, ...controls) : null);
 }
 
 function effectsPanel(t) {

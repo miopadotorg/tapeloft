@@ -1,4 +1,15 @@
+import { icon } from './icons.js';
+
 export const $ = (sel, root = document) => root.querySelector(sel);
+
+// Sliders are drawn filled up to --v, also when the value is set from code.
+function filled(el) {
+  const { get, set } = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
+  const paint = () => { const min = Number(el.min || 0); el.style.setProperty('--v', (Number(get.call(el)) - min) / (Number(el.max || 100) - min || 1)); };
+  Object.defineProperty(el, 'value', { configurable: true, get: () => get.call(el), set(v) { set.call(el, v); paint(); } });
+  el.addEventListener('input', paint);
+  paint();
+}
 
 export function h(tag, props = {}, ...kids) {
   const el = document.createElement(tag);
@@ -11,6 +22,7 @@ export function h(tag, props = {}, ...kids) {
     else el.setAttribute(k, v === true ? '' : v);
   }
   el.append(...kids.flat().filter((c) => c != null && c !== false));
+  if (tag === 'input' && props?.type === 'range') filled(el);
   // Set after children exist, so a <select> can match its options.
   if (props?.value != null) el.value = props.value;
   if (props?.checked) el.checked = true;
@@ -103,15 +115,31 @@ export function closeMenu() {
   openMenu = null;
 }
 
-// A rotary control for a 0..1 value: drag up or down, or use the arrow keys.
-export function knob(label, value, { id, format, onstart, oninput, onend }) {
+// Rings for the main control of an effect: circles that wobble more the further it is turned up.
+function rings(v) {
+  return [0, 1, 2, 3].map((n) => {
+    const points = Array.from({ length: 73 }, (_, i) => {
+      const a = (i / 72) * Math.PI * 2;
+      const radius = 16 + n * 2.5 + v * (8 + n * 2) + v * 2.4 * Math.sin(a * (3 + n) + n * 1.7);
+      return `${(50 + radius * Math.cos(a)).toFixed(1)} ${(50 + radius * Math.sin(a)).toFixed(1)}`;
+    });
+    return `<path d="M${points.join('L')}" stroke-width="${n ? 1 : 2}" opacity="${n ? 0.65 - n * 0.14 : 1}"/>`;
+  }).join('');
+}
+
+// A control for a 0..1 value, as a knob or, for the main one of an effect, a line: drag up or down, or use
+// the arrow keys.
+export function knob(label, value, { id, format, onstart, oninput, onend, line = false }) {
   let v = value;
   const out = h('output', {}, format(v));
+  const art = line && document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  if (art) art.setAttribute('viewBox', '0 0 100 100');
   const dial = h('div', {
-    class: 'dial', id, role: 'slider', tabindex: 0, 'aria-label': label,
+    class: line ? 'level' : 'dial', id, role: 'slider', tabindex: 0, 'aria-label': label,
     'aria-valuemin': 0, 'aria-valuemax': 100
-  }, h('i'));
+  }, line ? [art, h('i', {}, out, h('b', {}, label, icon('updown', 11)))] : h('i'));
   const show = () => {
+    if (line) art.innerHTML = rings(v);
     dial.style.setProperty('--v', v);
     dial.setAttribute('aria-valuenow', Math.round(v * 100));
     dial.setAttribute('aria-valuetext', format(v));
@@ -138,5 +166,6 @@ export function knob(label, value, { id, format, onstart, oninput, onend }) {
     onend?.();
   });
   show();
+  if (line) return dial;
   return h('div', { class: 'knob' }, dial, h('span', {}, label), out);
 }

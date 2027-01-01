@@ -90,7 +90,7 @@ const reply = (res, status, value, headers = {}) => {
   res.end(data);
 };
 
-const APP_TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.txt': 'text/plain', '.wasm': 'application/wasm', '.bin': 'application/octet-stream' };
+const APP_TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.txt': 'text/plain', '.woff2': 'font/woff2', '.wasm': 'application/wasm', '.bin': 'application/octet-stream' };
 function serveApp(res, pathname) {
   const name = pathname === '/' ? '/index.html' : pathname;
   // Only the app itself: never this folder, where the keys and everyone's data are.

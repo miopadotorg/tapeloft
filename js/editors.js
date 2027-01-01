@@ -80,7 +80,7 @@ function drumGrid(t, c) {
     cell.classList.toggle('on', painting);
     cell.setAttribute('aria-pressed', String(painting));
   };
-  const grid = h('div', { class: 'drum-grid', style: `--steps:${steps}` },
+  const grid = h('div', { class: 'drum-grid', style: `--steps:${steps};--c:${t.color}` },
     ...lanes.flatMap((name, lane) => [
       h('button', { class: 'lane-name', onclick: () => audition(t, lane) }, name),
       ...Array.from({ length: steps }, (_, i) => {
@@ -163,7 +163,7 @@ function pianoRoll(t, c) {
   const height = (high - low + 1) * ROW;
   const key = app.project.key;
   // With a song key set, the notes outside it are the dark rows.
-  const rowShade = (p) => (key.root < 0 ? (black(p) ? '#111315' : '#181b1e') : inKey(key, p) ? '#20242a' : '#0e0f11');
+  const rowShade = (p) => (key.root < 0 ? (black(p) ? '#0b0e10' : '#14181b') : inKey(key, p) ? '#1a2024' : '#0b0e10');
   const keys = h('canvas', { class: 'roll-keys', width: KEY_W, height });
   const canvas = h('canvas', { class: 'roll-grid', width, height, id: 'roll', tabindex: 0, 'aria-label': 'Piano roll' });
   const px = STEP_W * 4;
@@ -184,10 +184,10 @@ function pianoRoll(t, c) {
       }
       g.fillStyle = rowShade(p);
       g.fillRect(0, y, width, ROW - 1);
-      if (p % 12 === 0) { g.fillStyle = '#3a3f46'; g.fillRect(0, y + ROW - 1, width, 1); }
+      if (p % 12 === 0) { g.fillStyle = '#343c41'; g.fillRect(0, y + ROW - 1, width, 1); }
     }
     for (let s = 0; s <= beats * 4; s++) {
-      g.fillStyle = s % 16 === 0 ? '#565c66' : s % 4 === 0 ? '#363b42' : '#23272c';
+      g.fillStyle = s % 16 === 0 ? '#56616a' : s % 4 === 0 ? '#323a40' : '#1e2428';
       g.fillRect(s * STEP_W, 0, 1, height);
     }
     for (const n of c.notes) {

@@ -75,6 +75,24 @@ step('transport plays and stops');
 
 // Effects: the demo opens on the keys track with its rack showing.
 assert.ok(await page.locator('.effect').count() > 0);
+// The line of an effect goes up and down by mouse and by keys, and a slider set from code is drawn there.
+await page.evaluate("Promise.all([import('/js/app.js'), import('/js/effects.js')]).then(([A, F]) => A.edit(() => { A.track().rack = [F.newEffect('reverb')]; A.track().preset = null; }))");
+const line = page.locator('#fx-reverb-mix.level');
+const mix = () => page.evaluate("import('/js/app.js').then((A) => A.track().rack[0].p.mix)");
+const was = await mix();
+const at = await line.boundingBox();
+await page.mouse.move(at.x + 20, at.y + 20);
+await page.mouse.down();
+await page.mouse.move(at.x + 20, at.y - 20, { steps: 4 });
+await page.mouse.up();
+const dragged = await mix();
+assert.ok(dragged > was + 0.2, `${was} to ${dragged}`);
+await line.press('ArrowDown');
+assert.ok(Math.abs(await mix() - dragged + 0.05) < 0.001);
+assert.equal(await line.getAttribute('aria-valuetext'), `${Math.round((dragged - 0.05) * 100)}%`);
+assert.equal(await page.evaluate("import('/js/dom.js').then(({ h }) => { const s = h('input', { type: 'range', min: 0, max: 2, step: 0.1, value: 0.5 }); const a = s.style.getPropertyValue('--v'); s.value = 1.5; return [a, s.style.getPropertyValue('--v'), s.value].join(); })"), '0.25,0.75,1.5');
+await page.evaluate("import('/js/app.js').then((A) => { A.undo(); A.undo(); A.undo(); })");
+assert.ok(await page.evaluate("document.fonts.ready.then(() => document.fonts.check('13px Lexend'))"));
 await page.click('.effect .switch >> nth=0');
 assert.equal(await page.getAttribute('.effect .switch >> nth=0', 'aria-checked'), 'false');
 await page.click('#undo');

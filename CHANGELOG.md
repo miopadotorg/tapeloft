@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.10
+
+- **New look**, closer to the studios people come from: a rounder typeface (Lexend), blue-black panels, clips in full colour, sliders in the colour of their track, mute and solo at the edge of each track, and a ruler with beats and a red loop
+- Effects have white knobs. Reverb, Chorus, Phaser, Widener and One Knob have a line to drag up and down, and Overdrive and Tremolo are painted like stomp boxes
+- The sound library is a one-line list with instrument, tempo and key
+- Zoom and snap are at the end of the ruler, and stay on smaller windows
+- The typeface ships with the app, so nothing is asked from Google Fonts
+
 ## 1.9
 
 - **See who is on your Wi-Fi.** Open the Tapeloft site on two devices on the same Wi-Fi and they show up under **Invite**. Tap a name, they press **Open**, and you edit, record and chat in one song. Nothing to install, no link to send

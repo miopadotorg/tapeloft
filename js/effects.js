@@ -7,16 +7,16 @@ const hz = (v) => 60 * 250 ** v;
 const hzText = (v) => (hz(v) < 1000 ? `${Math.round(hz(v))} Hz` : `${(hz(v) / 1000).toFixed(1)} kHz`);
 const DIVISIONS = { '1/4': 1, '3/16': 0.75, '1/8': 0.5, '1/16': 0.25 };
 
-// knobs: [key, label, default, format]
+// knobs: [key, label, default, format]. main: the first knob is drawn as a large line. pedal: painted card.
 export const EFFECTS = {
-  reverb: { name: 'Reverb', hue: '#ff6a13', select: ['type', 'Type', ['Room', 'Hall', 'Spring']], knobs: [['mix', 'Mix', 0.25, pct], ['size', 'Size', 0.5, pct], ['tone', 'Tone', 0.65, pct]] },
-  overdrive: { name: 'Overdrive', hue: '#1fc16b', knobs: [['drive', 'Drive', 0.4, pct], ['tone', 'Tone', 0.6, pct], ['volume', 'Volume', 0.7, pct]] },
+  reverb: { name: 'Reverb', hue: '#ff6a13', main: 'mix', select: ['type', 'Type', ['Room', 'Hall', 'Spring']], knobs: [['mix', 'Mix', 0.25, pct], ['size', 'Size', 0.5, pct], ['tone', 'Tone', 0.65, pct]] },
+  overdrive: { name: 'Overdrive', hue: '#1fc16b', pedal: true, knobs: [['drive', 'Drive', 0.4, pct], ['tone', 'Tone', 0.6, pct], ['volume', 'Volume', 0.7, pct]] },
   filter: { name: 'Auto filter', hue: '#2f95ff', select: ['mode', 'Filter mode', ['LPF', 'HPF', 'BPF']], knobs: [['frequency', 'Frequency', 0.6, hzText], ['resonance', 'Resonance', 0.2, pct], ['depth', 'LFO depth', 0.3, pct], ['rate', 'LFO rate', 0.3, (v) => `${(0.1 + v * v * 8).toFixed(1)} Hz`]] },
-  chorus: { name: 'Chorus', hue: '#22d3e0', knobs: [['depth', 'Depth', 0.5, pct], ['speed', 'Speed', 0.35, pct], ['mix', 'Mix', 0.5, pct]] },
+  chorus: { name: 'Chorus', hue: '#22d3e0', main: 'depth', knobs: [['depth', 'Depth', 0.5, pct], ['speed', 'Speed', 0.35, pct], ['mix', 'Mix', 0.5, pct]] },
   delay: { name: 'Echo', hue: '#b400ff', select: ['time', 'Time', Object.keys(DIVISIONS)], knobs: [['feedback', 'Repeats', 0.36, pct], ['mix', 'Mix', 0.25, pct]] },
   eq: { name: 'EQ', hue: '#ffb014', knobs: [['low', 'Low', 0.5, dbText], ['mid', 'Mid', 0.5, dbText], ['high', 'High', 0.5, dbText]] },
   comp: { name: 'Compressor', hue: '#f02d1e', knobs: [['amount', 'Amount', 0.4, pct], ['gain', 'Gain', 0.2, pct]] },
-  tremolo: { name: 'Tremolo', hue: '#ff3f8e', knobs: [['depth', 'Depth', 0.6, pct], ['rate', 'Rate', 0.45, (v) => `${(1 + v * 11).toFixed(1)} Hz`]] },
+  tremolo: { name: 'Tremolo', hue: '#ff3f8e', pedal: true, knobs: [['depth', 'Depth', 0.6, pct], ['rate', 'Rate', 0.45, (v) => `${(1 + v * 11).toFixed(1)} Hz`]] },
   crush: { name: 'Bit crush', hue: '#9aa4b2', knobs: [['bits', 'Crush', 0.5, pct], ['mix', 'Mix', 0.6, pct]] }
 };
 
@@ -30,9 +30,9 @@ export function newEffect(type, values = {}) {
 const ONE_STYLES = ['Polish', 'Warm', 'Space', 'Dirt', 'Small speaker'];
 EFFECTS.deesser = { name: 'De-Esser', hue: '#22d3e0', knobs: [['amount', 'Amount', 0.5, pct], ['frequency', 'Frequency', 0.5, (v) => `${(3 + v * 7).toFixed(1)} kHz`]] };
 EFFECTS.gate = { name: 'Noise Gate', hue: '#8ddc4a', knobs: [['threshold', 'Threshold', 0.35, (v) => `${Math.round(-60 + v * 40)} dB`], ['speed', 'Release', 0.5, pct]] };
-EFFECTS.phaser = { name: 'Phaser', hue: '#7a7bff', knobs: [['depth', 'Depth', 0.6, pct], ['rate', 'Rate', 0.25, (v) => `${(0.05 + v * v * 4).toFixed(2)} Hz`], ['mix', 'Mix', 0.6, pct]] };
-EFFECTS.widen = { name: 'Widener', hue: '#4ad7ff', knobs: [['width', 'Width', 0.5, pct]] };
-EFFECTS.one = { name: 'One Knob', hue: '#ffffff', select: ['style', 'Style', ONE_STYLES], knobs: [['amount', 'Amount', 0.5, pct]] };
+EFFECTS.phaser = { name: 'Phaser', hue: '#7a7bff', main: 'depth', knobs: [['depth', 'Depth', 0.6, pct], ['rate', 'Rate', 0.25, (v) => `${(0.05 + v * v * 4).toFixed(2)} Hz`], ['mix', 'Mix', 0.6, pct]] };
+EFFECTS.widen = { name: 'Widener', hue: '#4ad7ff', main: 'width', knobs: [['width', 'Width', 0.5, pct]] };
+EFFECTS.one = { name: 'One Knob', hue: '#ffffff', main: 'amount', select: ['style', 'Style', ONE_STYLES], knobs: [['amount', 'Amount', 0.5, pct]] };
 
 export const FX_GROUPS = {
   Vocal: {

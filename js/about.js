@@ -16,5 +16,6 @@ export function aboutDialog() {
       h('li', {}, 'Fast splitter: Spleeter by Deezer (MIT). Beats and bars: Beat This! by the Institute of Computational Perception, JKU Linz (MIT). Both run with TensorFlow.js (Apache 2.0)'),
       h('li', {}, 'Best splitter: Hybrid Transformer Demucs by Meta (MIT), in the browser by demucs-web (MIT), with guitar and piano exported by StemSplitio (MIT), run with ONNX Runtime (MIT)'),
       h('li', {}, 'AI SongStarter: Magenta by Google (Apache 2.0)'),
+      h('li', {}, 'Typeface: Lexend by the Lexend Project Authors (SIL Open Font License)'),
       h('li', {}, 'MP3 export: lamejs (LGPL). Online features: supabase-js (MIT)')));
 }

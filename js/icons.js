@@ -14,6 +14,7 @@ const PATHS = {
   tostart: `<path ${F} d="M5 5h2.5v14H5zM20 5v14L9 12z"/>`,
   volume: '<path d="M4 9h4l5-4v14l-5-4H4zM16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/>',
   muted: '<path d="M4 9h4l5-4v14l-5-4H4zM16 9l6 6m0-6-6 6"/>',
+  updown: '<path d="m7 9 5-6 5 6M7 15l5 6 5-6"/>',
   save: '<path d="M5 4h11l3 3v13H5zM8 4v5h7V4M8 20v-6h8v6"/>',
   cloud: '<path d="M7 18a5 5 0 0 1-.5-10 6 6 0 0 1 11.5 1.5A4.3 4.3 0 0 1 17 18M12 21v-8m-3 3 3-3 3 3"/>',
   exit: '<path d="M10 4H5v16h5M20 12H9m4-4-4 4 4 4"/>',

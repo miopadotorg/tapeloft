@@ -15,7 +15,7 @@ export const isShort = matchMedia('(max-height: 500px) and (max-width: 820px), (
 let lastTap = { time: 0, x: 0, y: 0 };
 let clipboard = null;
 
-const RULER = 36;
+const RULER = 40;
 // The timeline has no end: it starts past the last clip and grows as you scroll or play towards its edge.
 const MORE = 32 * BAR;
 let reach = 0;

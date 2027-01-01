@@ -6,9 +6,7 @@
   <meta name="theme-color" content="#000000">
   <title>Tapeloft studio</title>
   <meta name="claude:search" content="Music studio in the browser: record, loops, drum machine, sampler, synths, voice tools, splitter, SongStarter, effects, mixer, mastering and export. Desktop and phone layouts.">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="preload" href="css/fonts/lexend.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
@@ -23,8 +21,8 @@
     <input id="project-name" class="desk" aria-label="Song name" maxlength="60" spellcheck="false">
     <span class="saved desk">Last saved<b id="saved-time">never</b></span>
     <button class="collab-button" id="collab" data-act="collab" data-icon="people" data-size="20" aria-label="Collaborate" title="Collaborate"><span class="desk">Invite</span><span id="peer-stack" class="desk"></span><span class="cap">Invite</span><b id="unread" hidden></b><b id="near-count" hidden></b></button>
-    <button class="pill desk" id="save" data-act="save">Save</button>
-    <button class="export" id="export" data-act="export" aria-label="Export"><span class="desk">Export</span><span class="mobi" data-icon="cloud" data-size="22"></span><span class="cap">Export</span></button>
+    <button class="pill desk" id="save" data-act="save" data-icon="save" data-size="16">Save</button>
+    <button class="export" id="export" data-act="export" aria-label="Export"><span class="desk" data-icon="cloud" data-size="17"></span><span class="desk">Export</span><span class="mobi" data-icon="cloud" data-size="22"></span><span class="cap">Export</span></button>
   </claude-header>
 
   <div class="controls desk">
@@ -45,11 +43,6 @@
       <button class="bare" id="loop" data-act="loop" data-icon="loop" data-size="18" aria-label="Loop" title="Loop"></button>
       <output id="time">00:00.0</output>
     </div>
-    <div class="view-tools">
-      <button class="cbtn" id="snap-toggle" data-act="snap" data-icon="magnet" data-size="16" aria-label="Snap to grid" title="Snap to grid"></button>
-      <button class="cbtn" id="zoom-out" data-act="zoomout" data-icon="zoomout" data-size="16" aria-label="Zoom out" title="Zoom out"></button>
-      <button class="cbtn" id="zoom-in" data-act="zoomin" data-icon="zoomin" data-size="16" aria-label="Zoom in" title="Zoom in"></button>
-    </div>
     <div class="volume">
       <button class="bare" id="mute" data-act="mute" data-icon="volume" data-size="18" aria-label="Mute output" aria-pressed="false"></button>
       <div class="vol-meter"><i id="vol-level"></i><input type="range" id="master-vol" min="0" max="1" step="0.01" aria-label="Song volume"></div>
@@ -65,6 +58,11 @@
 
   <div id="workspace">
     <main id="timeline" aria-label="Tracks"></main>
+    <div class="view-tools desk">
+      <button class="cbtn" id="snap-toggle" data-act="snap" data-icon="magnet" data-size="16" aria-label="Snap to grid" title="Snap to grid"></button>
+      <button class="cbtn" id="zoom-out" data-act="zoomout" data-icon="zoomout" data-size="16" aria-label="Zoom out" title="Zoom out"></button>
+      <button class="cbtn" id="zoom-in" data-act="zoomin" data-icon="zoomin" data-size="16" aria-label="Zoom in" title="Zoom in"></button>
+    </div>
     <section id="panel" aria-label="Panel" hidden></section>
     <aside id="library" aria-label="Sound library" hidden></aside>
     <button class="fab mobi" data-act="sounds" data-icon="addnote" data-size="30" aria-label="Sound library"></button>
