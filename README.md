@@ -1,6 +1,6 @@
 # Tapeloft
 
-Version 1.10. See [CHANGELOG.md](CHANGELOG.md).
+Version 2.0. See [CHANGELOG.md](CHANGELOG.md).
 
 A multitrack music studio that runs in the browser: an original alternative to online studios such as BandLab. It is a static site with no build step. An optional small server shares it over your Wi-Fi.
 
@@ -259,6 +259,16 @@ node tests/wifi.mjs
 ```
 
 `tests/collab.mjs` and `tests/community.mjs` run two browsers against a local Supabase (`supabase start`, with anonymous sign-ins on and the migrations applied). They need `SUPABASE_URL`, `SUPABASE_KEY` and `SUPABASE_LIB`, the path to `supabase.js` from the `@supabase/supabase-js` package.
+
+Every test runs in Chromium unless told otherwise. Playwright's Firefox and WebKit (Safari's engine) work too, and `PAGE_SCRIPT` runs a script of your own in each page first, such as the protections a browser adds:
+
+```bash
+BROWSER=firefox node tests/smoke.mjs
+```
+
+```bash
+BROWSER=webkit node tests/smoke.mjs
+```
 
 ## License
 

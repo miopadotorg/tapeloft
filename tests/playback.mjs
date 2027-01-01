@@ -1,13 +1,12 @@
 // What reaches the speakers: a recorded voice can be heard, and silence is explained.
 // Run: node tests/playback.mjs (needs Playwright with Chromium)
-import { createRequire } from 'node:module';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { browserType } from './browser.mjs';
 
-const { chromium } = createRequire(import.meta.url)('playwright');
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.wasm': 'application/wasm' };
 const server = http.createServer((req, res) => {
@@ -17,7 +16,7 @@ const server = http.createServer((req, res) => {
   res.writeHead(200, { 'content-type': types[path.extname(file)] || 'application/octet-stream' });
   res.end(fs.readFileSync(file));
 }).listen(0);
-const browser = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required', '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'] });
+const browser = await browserType.launch({ args: ['--autoplay-policy=no-user-gesture-required', '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'] });
 const step = (name) => console.log(`ok ${name}`);
 const errors = [];
 
@@ -168,7 +167,25 @@ async function safari() {
   step('sound starts afresh after the microphone, and after the browser stops it');
 }
 
-const results = await Promise.allSettled([quietVoice(), deadMic(), ending(), safari()]);
+// Headphones or a busy computer can take seconds to start. That is no reason to stop.
+async function slowStart() {
+  const t = await open();
+  await t.page.evaluate(() => {
+    const { suspend, resume } = AudioContext.prototype;
+    const Real = window.AudioContext;
+    window.AudioContext = class extends Real { constructor(o) { super(o); suspend.call(this); window.letGo = () => resume.call(this); } resume() { return Promise.resolve(); } };
+  });
+  await t.page.locator('[data-act="play"]:visible').first().click();
+  await t.says('Waiting for the browser');
+  assert.equal(await t.run('return engine.playing && engine.ctx.currentTime < 0.1;'), true);
+  await t.run('letGo();');
+  await t.until('return engine.now() > 0.5;', 15000);
+  assert.ok(await t.loudness() > 0.03, 'heard once the browser is ready');
+  await t.context.close();
+  step('a slow start is waited for');
+}
+
+const results = await Promise.allSettled([quietVoice(), deadMic(), ending(), safari(), slowStart()]);
 await browser.close();
 server.close();
 for (const r of results) if (r.status === 'rejected') { console.error(r.reason); process.exitCode = 1; }

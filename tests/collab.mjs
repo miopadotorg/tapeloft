@@ -4,11 +4,9 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
-import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
+import { browserType } from './browser.mjs';
 
-const require = createRequire(import.meta.url);
-const { chromium } = require('playwright');
 const { SUPABASE_URL, SUPABASE_KEY, SUPABASE_LIB, SHOT, SHOT_PHONE } = process.env;
 assert.ok(SUPABASE_URL && SUPABASE_KEY && SUPABASE_LIB, 'Set SUPABASE_URL, SUPABASE_KEY and SUPABASE_LIB');
 const root = path.resolve(fileURLToPath(import.meta.url), '../..');
@@ -22,7 +20,7 @@ const server = http.createServer((req, res) => {
 }).listen(0);
 const url = `http://localhost:${server.address().port}/`;
 
-const browser = await chromium.launch({ args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--autoplay-policy=no-user-gesture-required'] });
+const browser = await browserType.launch({ args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--autoplay-policy=no-user-gesture-required'] });
 const errors = [];
 async function person(label, options = { viewport: { width: 1440, height: 900 } }) {
   const context = await browser.newContext({ ...options, permissions: ['microphone'] });

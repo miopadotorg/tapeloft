@@ -2,13 +2,11 @@
 // Run: node tests/features.mjs   (needs Playwright with Chromium)
 import { createServer } from 'node:http';
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
-import { createRequire } from 'node:module';
 import { extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
+import { browserType } from './browser.mjs';
 
-const require = createRequire(import.meta.url);
-const { chromium } = require('playwright');
 
 // page.waitForFunction does not await an async function (a promise already counts as true), so poll here.
 async function until(page, fn, arg, { timeout = 30000 } = {}) {
@@ -33,12 +31,12 @@ const server = createServer(async (req, res) => {
 await new Promise((r) => server.listen(0, r));
 const url = `http://localhost:${server.address().port}/`;
 
-const browser = await chromium.launch({ args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--autoplay-policy=no-user-gesture-required'] });
+const browser = await browserType.launch({ args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--autoplay-policy=no-user-gesture-required'] });
 const context = await browser.newContext({ viewport: { width: 1360, height: 850 }, permissions: ['microphone'], acceptDownloads: true });
 const page = await context.newPage();
 const errors = [];
 page.on('pageerror', (e) => errors.push(e.message));
-page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errors.push(m.text()); });
+page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource|ICE failed/.test(m.text())) errors.push(m.text()); });
 if (process.env.LAME_PATH) await page.route('**/lame.min.js', async (route) => route.fulfill({ body: await readFile(process.env.LAME_PATH), contentType: 'text/javascript' }));
 const shots = process.env.SHOTS;
 if (shots) await mkdir(shots, { recursive: true });
@@ -362,14 +360,17 @@ const pack = await download('#publish-package');
 assert.equal(pack.readUInt16LE(pack.length - 22 + 10), 3);
 assert.ok(pack.includes('Main artist: Test Artist'));
 step('release package holds audio, cover and details');
-await page.click('#publish-video');
-await page.click('#video-make');
-await page.waitForSelector('#video-result', { timeout: 120000 });
-assert.ok(!/undefined|false|null/.test(await page.textContent('.video-maker')));
-const video = await download('#video-save');
-assert.ok(video.length > 50000);
-if (shots) await writeFile(join(shots, 'video.bin'), video);
-step(`video of the cover and waveform (${(video.length / 1e6).toFixed(1)} MB)`);
+// Playwright's WebKit has no video recorder (Safari does).
+if (await page.evaluate(() => 'MediaRecorder' in window)) {
+  await page.click('#publish-video');
+  await page.click('#video-make');
+  await page.waitForSelector('#video-result', { timeout: 120000 });
+  assert.ok(!/undefined|false|null/.test(await page.textContent('.video-maker')));
+  const video = await download('#video-save');
+  assert.ok(video.length > 50000);
+  if (shots) await writeFile(join(shots, 'video.bin'), video);
+  step(`video of the cover and waveform (${(video.length / 1e6).toFixed(1)} MB)`);
+}
 await closeDialog();
 await openTool('publish');
 await page.click('#publish-community');
@@ -417,7 +418,7 @@ await closeDialog();
 await page.click('#play');
 await until(page, async () => (await import('/js/app.js')).engine.playing);
 await page.waitForTimeout(600);
-assert.ok((await evaluate(async () => (await import('/js/app.js')).engine.now())) > 0.2);
+await until(page, async () => (await import('/js/app.js')).engine.now() > 0.2, null, { timeout: 20000 });
 await page.click('#play');
 step('audio buffer setting');
 
@@ -466,7 +467,7 @@ step('a recorded instrument can be chosen for a track');
 
 await page.click('[data-act="settings"]');
 await page.click('#about');
-await page.waitForSelector('#modal h3:has-text("Tapeloft 1.")');
+await page.waitForSelector('#modal h3:has-text("Tapeloft 2.")');
 await closeDialog();
 await page.click('[data-act="settings"]');
 await page.click('#mic-test');

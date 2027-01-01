@@ -3,6 +3,7 @@
 // The ones in BUNDLED and every drum kit ship with the app; the other instruments of General MIDI
 // are downloaded, at lower quality, the first time they are used.
 import { isHosted } from './files.js';
+import { decodeSound } from './mp3.js';
 
 const REMOTE = 'https://raw.githubusercontent.com/gleitz/midi-js-soundfonts/044fab8e1456bfafc5776e86dfd6bb8697149aef/FluidR3_GM/';
 export const BUNDLED = new Set([
@@ -142,19 +143,34 @@ function smoothLoop(buffer) {
   }
 }
 
+// Decoding takes a lot of memory for a moment, so only a few instruments are decoded at a time: those of
+// the open song first, then the one asked for last.
+const AT_ONCE = 3;
+let busy = 0;
+const waiting = [];
+async function inTurn(file, work) {
+  if (busy >= AT_ONCE) await new Promise((go) => waiting.push({ file, go })); // the one that ends hands its place over
+  else busy++;
+  try { return await work(); } finally {
+    const first = waiting.findIndex((w) => needed.has(w.file));
+    const [next] = waiting.splice(first, 1); // -1 is the last one
+    if (next) next.go(); else busy--;
+  }
+}
+
 export function loadRecorded(id) {
   const sound = RECORDED.find((s) => s.id === id);
   if (!sound) return Promise.resolve();
   const { file, held } = sound;
   if (banks.has(file)) return Promise.resolve();
   if (!loading.has(file)) {
-    loading.set(file, (async () => {
+    loading.set(file, inTurn(file, async () => {
       const decoder = new OfflineAudioContext(1, 1, 44100);
       const notes = new Map();
       let peak = 0;
       for (const [midi, data] of Object.entries(await source(file))) {
         const bytes = Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
-        const buffer = await decoder.decodeAudioData(bytes.buffer);
+        const buffer = await decodeSound(decoder, bytes.buffer);
         for (let ch = 0; ch < buffer.numberOfChannels; ch++) for (const v of buffer.getChannelData(ch)) peak = Math.max(peak, Math.abs(v));
         if (held && buffer.duration > LOOP.end) smoothLoop(buffer);
         notes.set(Number(midi), buffer);
@@ -162,7 +178,7 @@ export function loadRecorded(id) {
       if (!notes.size) throw new Error('the recording is empty');
       banks.set(file, { notes, scale: 1 / (peak || 1) });
       makeRoom();
-    })().catch((err) => { loading.delete(file); throw err; }));
+    }).catch((err) => { loading.delete(file); throw err; }));
   }
   return loading.get(file);
 }
@@ -189,7 +205,7 @@ export function loadKit(id) {
         const decoder = new OfflineAudioContext(2, 1, 44100);
         const lanes = [];
         for (const [lane, data] of Object.entries((await import(`../samples/kits/${name}.js`)).default)) {
-          const buffer = await decoder.decodeAudioData(Uint8Array.from(atob(data), (c) => c.charCodeAt(0)).buffer);
+          const buffer = await decodeSound(decoder, Uint8Array.from(atob(data), (c) => c.charCodeAt(0)).buffer);
           let peak = 0;
           for (let ch = 0; ch < buffer.numberOfChannels; ch++) for (const v of buffer.getChannelData(ch)) peak = Math.max(peak, Math.abs(v));
           lanes[lane] = { buffer, peak: peak || 1 };
@@ -203,9 +219,9 @@ export function loadKit(id) {
 
 // Load every recorded instrument and drum kit a song uses. Resolves with the names that could not be loaded.
 export async function loadSounds(project) {
-  await Promise.allSettled(project.tracks.filter((t) => t.type === 'drum').map((t) => loadKit(t.sound)));
   const ids = [...new Set(project.tracks.filter((t) => t.type === 'synth' && RECORDED.some((s) => s.id === t.sound)).map((t) => t.sound))];
   needed = new Set(ids.map((id) => RECORDED.find((s) => s.id === id).file));
+  await Promise.allSettled(project.tracks.filter((t) => t.type === 'drum').map((t) => loadKit(t.sound)));
   const results = await Promise.allSettled(ids.map(loadRecorded));
   return ids.filter((_, i) => results[i].status === 'rejected').map((id) => RECORDED.find((s) => s.id === id)?.name || id);
 }

@@ -4,11 +4,9 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
-import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
+import { browserType } from './browser.mjs';
 
-const require = createRequire(import.meta.url);
-const { chromium } = require('playwright');
 
 // page.waitForFunction does not await an async function (a promise already counts as true), so poll here.
 async function until(page, fn, arg, { timeout = 30000 } = {}) {
@@ -31,7 +29,7 @@ const server = http.createServer((req, res) => {
 }).listen(0);
 const url = `http://localhost:${server.address().port}/`;
 
-const browser = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] });
+const browser = await browserType.launch({ args: ['--autoplay-policy=no-user-gesture-required'] });
 const errors = [];
 async function person(label, options = { viewport: { width: 1360, height: 850 } }) {
   const context = await browser.newContext(options);

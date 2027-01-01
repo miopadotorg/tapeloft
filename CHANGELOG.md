@@ -1,12 +1,23 @@
 # Changelog
 
-## 1.10
+## 2.0
 
 - **New look**, closer to the studios people come from: a rounder typeface (Lexend), blue-black panels, clips in full colour, sliders in the colour of their track, mute and solo at the edge of each track, and a ruler with beats and a red loop
 - Effects have white knobs. Reverb, Chorus, Phaser, Widener and One Knob have a line to drag up and down, and Overdrive and Tremolo are painted like stomp boxes
 - The sound library is a one-line list with instrument, tempo and key
 - Zoom and snap are at the end of the ruler, and stay on smaller windows
 - The typeface ships with the app, so nothing is asked from Google Fonts
+- **Tested in Firefox, in Safari's engine, and with DuckDuckGo's page protections**, as well as in Chromium
+
+Fixed on the way:
+
+- Recorded drums and instruments no longer come in 25 ms late where the browser keeps the padding of an MP3, as Safari's engine does. Imported MP3s line up too
+- In Firefox, sound taken from a phone video started 23 ms early
+- When the sound takes a few seconds to start, as it can in Firefox, the app waits instead of stopping
+- In Firefox, drums were softer than in other browsers
+- In Firefox, a muted microphone is now reported as silent, instead of "Nothing was recorded"
+- Trying many recorded instruments quickly takes far less memory
+- A video is only called ready when it has a picture, and its title is no longer drawn twice
 
 ## 1.9
 

@@ -87,12 +87,16 @@ export function createMaster(ctx) {
   return { input, output, set };
 }
 
+// Firefox's own compressor holds on longer after a sharp hit, which made drums softer there.
+const FIREFOX = /Firefox\//.test(navigator.userAgent);
+
 export function limiterNode(ctx) {
   const limiter = ctx.createDynamicsCompressor();
   limiter.threshold.value = -2;
   limiter.knee.value = 0;
   limiter.ratio.value = 20;
   limiter.attack.value = 0.002;
+  if (FIREFOX) limiter.release.value = 0.05;
   return limiter;
 }
 

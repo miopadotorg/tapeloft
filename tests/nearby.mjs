@@ -7,10 +7,9 @@ import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
-import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
+import { browserType, name as browserName } from './browser.mjs';
 
-const { chromium } = createRequire(import.meta.url)('playwright');
 const { SHOTS, MEETING } = process.env;
 const root = path.resolve(fileURLToPath(import.meta.url), '../..');
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.wasm': 'application/wasm' };
@@ -72,7 +71,9 @@ function broker(ws) {
   });
 }
 
-const browser = await chromium.launch({ args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--autoplay-policy=no-user-gesture-required'] });
+// Firefox only connects over the network the page came from, so there it has to come from a real one.
+const HOST = browserName === 'firefox' ? here : 'localhost';
+const browser = await browserType.launch({ secureHost: HOST, args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--autoplay-policy=no-user-gesture-required'] });
 const errors = [];
 const points = MEETING ? [MEETING] : ['wss://one.example/mqtt', 'wss://two.example/mqtt'];
 const PHONE = { viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true };
@@ -82,11 +83,16 @@ async function device(name, { at = home, ...options } = {}) {
   await context.route('**/js/config.js', (r) => r.fulfill({ contentType: 'text/javascript', body: `export const SUPABASE_URL = '', SUPABASE_KEY = ''; export const NEARBY_MEETING_POINTS = ${JSON.stringify(points)}; export const NEARBY_STUN = [${JSON.stringify(at)}];` }));
   await context.routeWebSocket(/^wss:/, broker);
   if (name) await context.addInitScript((n) => { if (location.protocol === 'http:') localStorage.getItem('tapeloft.name') ?? localStorage.setItem('tapeloft.name', n); }, name);
+  // Safari has the system look up hidden .local names. WebKit elsewhere cannot, so do it for it.
+  if (browserName === 'webkit') await context.addInitScript((address) => {
+    const set = RTCPeerConnection.prototype.setRemoteDescription;
+    RTCPeerConnection.prototype.setRemoteDescription = function (d) { return set.call(this, { type: d.type, sdp: d.sdp.replace(/ [\w-]+\.local /g, ` ${address} `) }); };
+  }, here);
   const page = await context.newPage();
   page.on('pageerror', (e) => errors.push(`${name}: ${e.message}`));
   page.on('console', (m) => { if (process.env.LOUD) console.log(name, m.text().slice(0, 300)); });
   page.setDefaultTimeout(10000);
-  await page.goto(`http://localhost:${server.address().port}/`);
+  await page.goto(`http://${HOST}:${server.address().port}/`);
   await page.waitForSelector('.clip');
   return page;
 }
@@ -180,7 +186,7 @@ await until('Bo to notice', () => run(bo, "return collab.status === 'offline';")
 await run(bo, "edit(() => { app.project.name = 'Changed alone'; });");
 await shot(bo, 'away');
 assert.match(await bo.textContent('.collab-status'), /Ann is out of reach/);
-await ann.goto(`http://localhost:${server.address().port}/`);
+await ann.goto(`http://${HOST}:${server.address().port}/`);
 await ann.waitForSelector('.clip');
 await live(ann);
 await until('Bo to be back', () => run(bo, "return collab.status === 'live';"), 30000);

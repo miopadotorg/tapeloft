@@ -7,11 +7,9 @@ import http from 'node:http';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
-import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
+import { browserType } from './browser.mjs';
 
-const require = createRequire(import.meta.url);
-const { chromium } = require('playwright');
 const { SHOTS, LAME_PATH } = process.env;
 const root = path.resolve(fileURLToPath(import.meta.url), '../..');
 const dataFolder = fs.mkdtempSync(path.join(os.tmpdir(), 'tapeloft-wifi-'));
@@ -58,7 +56,7 @@ ok('only the app is served, and only under this computer’s own addresses');
 
 // The network address is this computer: a system proxy, where one is set, must not be asked for it.
 const direct = [process.env.no_proxy || process.env.NO_PROXY, new URL(lan).hostname].filter(Boolean).join(',');
-const browser = await chromium.launch({ args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--autoplay-policy=no-user-gesture-required'], env: { ...process.env, no_proxy: direct, NO_PROXY: direct } });
+const browser = await browserType.launch({ args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--autoplay-policy=no-user-gesture-required'], env: { ...process.env, no_proxy: direct, NO_PROXY: direct } });
 const errors = [];
 const internet = [];
 async function person(label, { at = lan, ...options } = {}) {
@@ -143,7 +141,8 @@ const recorded = `app.project.tracks.flatMap((t) => t.clips.flatMap((c) => [c.au
 for (const [from, to, name] of [[ann, bo, 'Ann'], [bo, ann, 'Bo']]) {
   const before = await run(from, `const { select } = await import('/js/app.js'); select(app.project.tracks.at(-1).id); return ${recorded};`);
   await from.click('#record');
-  await from.waitForTimeout(5000); // past the count-in
+  await until('the count-in to be over', () => run(from, "const { engine } = await import('/js/app.js'); return app.recording && engine.playing && engine.now() > 0.5;"));
+  await from.waitForTimeout(2500);
   await from.click('#record');
   let take;
   await until(`${name} to have a take`, async () => (take = (await run(from, `return ${recorded};`)).find((id) => !before.includes(id))));

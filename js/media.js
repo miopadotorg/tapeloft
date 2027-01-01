@@ -1,3 +1,5 @@
+import { decodeSound } from './mp3.js';
+
 // Sound from a file. From a video, only the sound: its audio track is read piece by piece and the
 // picture is never loaded, so a large phone video does not fill the memory.
 export const SOUND_FILES = 'audio/*,video/mp4,video/quicktime,video/webm,.mp4,.m4v,.mov,.webm';
@@ -5,7 +7,7 @@ export const isVideo = (f) => /^video\//.test(f.type) || /\.(mp4|m4v|mov|3gp|web
 
 const LONGEST = 60 * 60; // seconds
 const WHOLE = 700e6; // bytes a browser can be asked to take in one go
-const decode = (bytes) => new OfflineAudioContext(1, 1, 44100).decodeAudioData(bytes);
+const decode = (bytes) => decodeSound(new OfflineAudioContext(1, 1, 44100), bytes);
 const problem = (message) => Object.assign(new Error(message), { friendly: true });
 
 export async function readSound(file) {
@@ -15,7 +17,7 @@ export async function readSound(file) {
   if (track?.none) throw problem(`“${file.name}” has no sound in it.`);
   if (track?.seconds > LONGEST) throw problem(`“${file.name}” is longer than an hour. Trim it first.`);
   if (track?.samples) {
-    try { return trimStart(await decode(await soundStream(file, track)), track.skip); } catch (err) { console.warn(err); }
+    try { return trimStart(await decode(await soundStream(file, track)), track); } catch (err) { console.warn(err); }
   }
   // Other kinds of video, such as WebM, go to the browser whole.
   if (file.size > WHOLE) throw problem(`“${file.name}” is too large to read here. Save it as MP4, or trim it first.`);
@@ -109,7 +111,7 @@ function readTrack(v, trak, mdia) {
       if (start >= 0 && start < scale) { skip = start / scale; break; }
     }
   }
-  return { samples, seconds, skip, codec };
+  return { samples, seconds, skip, codec, each: v.getUint32(at('stts') + 12) / scale };
 }
 
 // How the sound is packed: AAC (nearly always) or MP3. Null for anything else.
@@ -165,8 +167,10 @@ async function soundStream(file, { samples, codec }) {
   return out.buffer;
 }
 
-function trimStart(buffer, seconds) {
-  const skip = Math.round(seconds * buffer.sampleRate);
+// Firefox leaves out the first AAC sample by itself: it only warms the decoder up.
+function trimStart(buffer, { samples, skip: silence, codec, each }) {
+  const gone = codec.mp3 ? 0 : Math.max(0, Math.round(samples.length - buffer.duration / each)) * each;
+  const skip = Math.round(Math.max(0, silence - gone) * buffer.sampleRate);
   if (!skip || skip >= buffer.length) return buffer;
   const out = new AudioBuffer({ length: buffer.length - skip, numberOfChannels: buffer.numberOfChannels, sampleRate: buffer.sampleRate });
   for (let ch = 0; ch < buffer.numberOfChannels; ch++) out.copyToChannel(buffer.getChannelData(ch).subarray(skip), ch);

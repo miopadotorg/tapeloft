@@ -12,7 +12,8 @@ const SHAPES = {
   wide: { name: 'Wide (16:9)', width: 1280, height: 720 }
 };
 const PICTURES = { cover: { name: 'Cover art' }, clip: { name: 'My video' } };
-const TYPES = ['video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm', 'video/mp4'];
+// Level 3.1 (1F) is the smallest one of H.264 that takes 1280 by 720.
+const TYPES = ['video/mp4;codecs=avc1.42E01F,mp4a.40.2', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm', 'video/mp4'];
 
 const choice = { picture: 'cover', shape: 'square', title: true, wave: true, own: 1 };
 // The footage, kept while the app is open: { blob, name, skip (seconds before the song starts), take }.
@@ -71,10 +72,10 @@ function paint(g, { width, height }, picture, cover, peaks, done) {
     const artist = details().artist;
     const base = height - (choice.wave ? 120 : 30);
     g.fillStyle = '#fff';
-    g.font = '700 34px Inter, system-ui, sans-serif';
+    g.font = '700 34px Lexend, system-ui, sans-serif';
     g.fillText(app.project.name, 28, base - (artist ? 30 : 8), width - 56);
     if (artist) {
-      g.font = '500 22px Inter, system-ui, sans-serif';
+      g.font = '500 22px Lexend, system-ui, sans-serif';
       g.fillText(artist, 28, base, width - 56);
     }
   }
@@ -100,13 +101,28 @@ async function openVideo(blob) {
 }
 const closeVideo = (video) => { if (!video) return; video.pause(); URL.revokeObjectURL(video.src); video.removeAttribute('src'); };
 
+// Some browsers finish a recording with only the sound in it, or nothing at all.
+async function hasPicture(blob) {
+  if (!blob.size) return false;
+  const video = h('video', { playsinline: true, preload: 'auto' });
+  video.muted = true;
+  const seen = await new Promise((resolve) => {
+    video.onloadedmetadata = () => resolve(video.videoWidth > 0);
+    video.onerror = () => resolve(false);
+    setTimeout(() => resolve(true), 5000); // phones may not load it before a tap
+    video.src = URL.createObjectURL(blob);
+  });
+  closeVideo(video);
+  return seen;
+}
+
 // Play the song through once while the frames are recorded.
 async function compose(onProgress, signal) {
   const type = recorderType();
   if (!type) throw new Error('This browser cannot record video.');
   const size = SHAPES[choice.shape];
   const mix = await renderMix(app.project, buffers);
-  const cover = await coverCanvas(720);
+  const cover = await coverCanvas(720, { words: !choice.title });
   const canvas = h('canvas', { width: size.width, height: size.height });
   const g = canvas.getContext('2d');
   const peaks = peaksOf(mix, choice.shape === 'wide' ? 130 : 80);
@@ -153,6 +169,8 @@ async function compose(onProgress, signal) {
   const chunks = [];
   recorder.ondataavailable = (e) => e.data.size && chunks.push(e.data);
   const stopped = new Promise((r) => { recorder.onstop = r; });
+  let failed = false;
+  recorder.onerror = () => { failed = true; };
   recorder.start(500);
   const began = ctx.currentTime;
   song.start(began);
@@ -163,17 +181,19 @@ async function compose(onProgress, signal) {
       const done = (ctx.currentTime - began) / length;
       paint(g, size, video, cover, peaks, done * (length / mix.duration));
       onProgress(Math.min(1, done));
-      if (done >= 1 || signal.cancelled) { clearInterval(timer); resolve(); }
+      if (done >= 1 || signal.cancelled || failed) { clearInterval(timer); resolve(); }
     }, 33);
   });
   song.stop();
   own?.stop();
-  recorder.stop();
+  if (recorder.state !== 'inactive') recorder.stop();
   await stopped;
   stream.getTracks().forEach((t) => t.stop());
   closeVideo(video);
   if (signal.cancelled) return null;
-  return { blob: new Blob(chunks, { type: type.split(';')[0] }), ext: type.includes('mp4') ? 'mp4' : 'webm', silent: !!clip && !ownSound };
+  const blob = new Blob(chunks, { type: type.split(';')[0] });
+  if (failed || !await hasPicture(blob)) throw new Error('This browser could not record the picture. Try Chrome or Firefox.');
+  return { blob, ext: type.includes('mp4') ? 'mp4' : 'webm', silent: !!clip && !ownSound };
 }
 
 export async function videoScreen() {
@@ -215,7 +235,7 @@ export async function videoScreen() {
         // Camera takes start dark, so look a little way in.
         await Promise.race([video.play().then(() => wait(250)), wait(600)]).catch(() => {});
       }
-      paint(preview.getContext('2d'), size, video, await coverCanvas(720), Array.from({ length: 80 }, (_, i) => 0.25 + 0.5 * Math.abs(Math.sin(i * 0.7) * Math.cos(i * 0.23))), 0.35);
+      paint(preview.getContext('2d'), size, video, await coverCanvas(720, { words: !choice.title }), Array.from({ length: 80 }, (_, i) => 0.25 + 0.5 * Math.abs(Math.sin(i * 0.7) * Math.cos(i * 0.23))), 0.35);
     } catch (err) {
       status.textContent = err.message;
     } finally {

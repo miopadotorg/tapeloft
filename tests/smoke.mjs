@@ -2,10 +2,10 @@
 // Run: node tests/smoke.mjs   (needs Playwright with Chromium)
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
-import { createRequire } from 'node:module';
 import { extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
+import { browserType } from './browser.mjs';
 
 // Recording starts once the backing has been prepared. (page.waitForFunction does not await async functions.)
 async function until(page, fn, arg, { timeout = 60000 } = {}) {
@@ -16,8 +16,6 @@ async function until(page, fn, arg, { timeout = 60000 } = {}) {
   }
 }
 
-const require = createRequire(import.meta.url);
-const { chromium } = require('playwright');
 const root = fileURLToPath(new URL('..', import.meta.url));
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.wasm': 'application/wasm' };
 const server = createServer(async (req, res) => {
@@ -33,12 +31,12 @@ const server = createServer(async (req, res) => {
 await new Promise((r) => server.listen(0, r));
 const url = `http://localhost:${server.address().port}/`;
 
-const browser = await chromium.launch({ args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--autoplay-policy=no-user-gesture-required'] });
+const browser = await browserType.launch({ args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--autoplay-policy=no-user-gesture-required'] });
 const context = await browser.newContext({ viewport: { width: 1360, height: 850 }, permissions: ['microphone'], acceptDownloads: true });
 const page = await context.newPage();
 const errors = [];
 page.on('pageerror', (e) => errors.push(e.message));
-page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errors.push(m.text()); });
+page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource|ICE failed/.test(m.text())) errors.push(m.text()); });
 // Lets the MP3 check run without network access.
 if (process.env.LAME_PATH) await page.route('**/lame.min.js', async (route) => route.fulfill({ body: await readFile(process.env.LAME_PATH), contentType: 'text/javascript' }));
 

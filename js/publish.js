@@ -16,7 +16,7 @@ const image = (src) => new Promise((resolve, reject) => {
 });
 
 // Cover art made from the song's name, for songs without a picture.
-function paintCover(canvas, title, artist) {
+function paintCover(canvas, title, artist, words) {
   const g = canvas.getContext('2d');
   const size = canvas.width;
   let hue = [...title].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 360, 7);
@@ -33,30 +33,32 @@ function paintCover(canvas, title, artist) {
     g.stroke();
     hue += 9;
   }
+  if (!words) return;
   g.fillStyle = '#fff';
   g.textBaseline = 'alphabetic';
-  g.font = `700 ${size / 11}px Inter, system-ui, sans-serif`;
-  const words = title.split(/\s+/);
+  g.font = `700 ${size / 11}px Lexend, system-ui, sans-serif`;
+  const parts = title.split(/\s+/);
   const lines = [''];
-  for (const word of words) {
+  for (const word of parts) {
     const next = `${lines[lines.length - 1]} ${word}`.trim();
     if (g.measureText(next).width > size * 0.86 && lines[lines.length - 1]) lines.push(word);
     else lines[lines.length - 1] = next;
   }
   lines.slice(-3).forEach((line, i, all) => g.fillText(line, size * 0.07, size * (artist ? 0.84 : 0.91) - (all.length - 1 - i) * size * 0.1));
   if (artist) {
-    g.font = `500 ${size / 22}px Inter, system-ui, sans-serif`;
+    g.font = `500 ${size / 22}px Lexend, system-ui, sans-serif`;
     g.fillText(artist, size * 0.07, size * 0.92);
   }
 }
 
 export const details = () => ({ artist: '', genre: 'Pop', composer: '', releaseDate: '', explicit: false, caption: '', cover: null, ...app.project.release });
 
-export async function coverCanvas(size) {
+// Without words when something else puts the title over it.
+export async function coverCanvas(size, { words = true } = {}) {
   const info = details();
   const canvas = h('canvas', { width: size, height: size });
   if (info.cover) canvas.getContext('2d').drawImage(await image(info.cover), 0, 0, size, size);
-  else paintCover(canvas, app.project.name, info.artist);
+  else paintCover(canvas, app.project.name, info.artist, words);
   return canvas;
 }
 export const canvasBlob = (canvas, type = 'image/jpeg') => new Promise((r) => canvas.toBlob(r, type, 0.9));

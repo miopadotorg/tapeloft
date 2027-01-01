@@ -15,6 +15,7 @@ import { openMic } from './recorder.js';
 import { readProjectFile, stemNames } from './files.js';
 import { takeClip } from './takes.js';
 import { readSound, isVideo } from './media.js';
+import { decodeSound } from './mp3.js';
 import { splitPrefs } from './split-prefs.js';
 import { levelVoice, whySilent, audible } from './hear.js';
 import { parseMidi } from './midi.js';
@@ -143,13 +144,21 @@ function startPlaying() {
   const why = whySilent(app.project, buffers, { beat: engine.startBeat, muted: engine.muted });
   if (why) toast(why);
   // A browser can hold the sound back, after a phone call for example. A new start gets it going.
+  // One that has not made a sound yet may only be waiting for the headphones or the sound card.
   const { ctx } = engine;
   const from = ctx.currentTime;
-  setTimeout(() => {
-    if (!engine.playing || engine.ctx !== ctx || ctx.currentTime > from) return;
+  const held = () => engine.playing && engine.ctx === ctx && ctx.currentTime <= from;
+  const giveUp = () => {
+    if (!held()) return;
     engine.pause();
     engine.stale = true;
     toast('The browser stopped the sound. Press play again.');
+  };
+  setTimeout(() => {
+    if (!held()) return;
+    if (from > 0) return giveUp();
+    toast('Waiting for the browser to start the sound…');
+    setTimeout(giveUp, 8000);
   }, 1500);
 }
 
@@ -344,7 +353,7 @@ async function addAudioClip(t, buffer, name, start, recorded = false) {
 }
 
 // ---- Import ----
-const decode = (bytes) => new OfflineAudioContext(1, 1, 44100).decodeAudioData(bytes);
+const decode = (bytes) => decodeSound(new OfflineAudioContext(1, 1, 44100), bytes);
 
 async function importMidi(file) {
   const { notes, drums, bpm } = parseMidi(await file.arrayBuffer());

@@ -1,13 +1,12 @@
 // Every instrument, kit and playing tool: does it sound, in tune, and at a sensible level.
 // Run: node tests/sounds.mjs (needs Playwright)
-import { createRequire } from 'node:module';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { browserType } from './browser.mjs';
 
-const { chromium } = createRequire(import.meta.url)('playwright');
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.wasm': 'application/wasm' };
 const server = http.createServer((req, res) => {
@@ -17,7 +16,7 @@ const server = http.createServer((req, res) => {
   res.writeHead(200, { 'content-type': types[path.extname(file)] || 'application/octet-stream' });
   res.end(fs.readFileSync(file));
 }).listen(0);
-const browser = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] });
+const browser = await browserType.launch({ args: ['--autoplay-policy=no-user-gesture-required'] });
 const step = (name) => console.log(`ok ${name}`);
 const errors = [];
 async function open(viewport = { width: 1280, height: 800 }) {
@@ -84,6 +83,37 @@ async function kits() {
   step(`${got.length / 9} drum kits sound on every pad`);
 }
 
+// With many instruments asked for at once, the song's own come first and every one still loads.
+async function firstThingsFirst() {
+  const t = await open();
+  const order = await t.run(`const S = await import('/js/sampled.js'); await S.loadSounds(app.project); const files = [...S.BUNDLED].slice(20, 29); const id = (f) => S.RECORDED.find((x) => x.file === f).id; const order = [];
+    const all = files.map((f) => S.loadRecorded(id(f)).then(() => order.push(f)));
+    edit(() => { app.project.tracks.push(M.newTrack('synth', app.project, { sound: id(files[3]) })); }); await S.loadSounds(app.project); await Promise.all(all);
+    return order.map((f) => files.indexOf(f));`);
+  assert.equal(order.length, 9);
+  assert.ok(order.indexOf(3) <= 5, `order ${order}`); // without that it would start last
+  await t.context.close();
+  step('of many instruments, the ones of the song load first');
+}
+
+// Safari can keep the padding at the start of an MP3. Whatever the browser does, a sound has to start at once.
+async function samePlace() {
+  const t = await open();
+  const got = await t.run(`const { decodeSound, padding } = await import('/js/mp3.js'); const kit = (await import('/samples/kits/standard.js')).default;
+    const bytes = () => Uint8Array.from(atob(kit[0]), (c) => c.charCodeAt(0)).buffer; const pad = padding(bytes());
+    const plain = await decodeSound(new OfflineAudioContext(2, 1, 44100), bytes());
+    // As it comes out with the padding left in, and with the silent first frame as well.
+    const same = []; for (const first of [0, 1152]) { const full = new AudioBuffer({ length: pad.frames * 1152 + first, numberOfChannels: plain.numberOfChannels, sampleRate: 44100 });
+      for (let ch = 0; ch < plain.numberOfChannels; ch++) full.copyToChannel(plain.getChannelData(ch), ch, first + pad.start);
+      const cut = await decodeSound({ decodeAudioData: async () => full }, bytes()); const a = plain.getChannelData(0); const b = cut.getChannelData(0);
+      same.push(Math.abs(a.length - b.length) < 2 && b.every((v, i) => v === (a[i] ?? 0))); }
+    const d = plain.getChannelData(0); let from = 0; while (Math.abs(d[from]) < 0.02) from++; return { same, from };`);
+  assert.deepEqual(got.same, [true, true]);
+  assert.ok(got.from < 300, `the kick starts at sample ${got.from}`);
+  await t.context.close();
+  step('recorded sounds start at once in every browser');
+}
+
 async function arpeggiator() {
   const t = await open();
   await t.run(`await A.openProject(M.newProject('Arp')); edit(() => { app.project.bpm = 120; const x = M.newTrack('synth', app.project, { sound: 'chip' }); x.clips.push(M.newNoteClip(0, 1, [57, 60, 64].map((p) => ({ p, s: 0, d: 4, v: 0.8 })))); app.project.tracks.push(x); app.trackId = x.id; app.clipId = x.clips[0].id; }); T.openPanel('source');`);
@@ -98,6 +128,8 @@ async function arpeggiator() {
   assert.deepEqual(heard, [57, 60, 64, 57, 60]);
   assert.equal(await t.run('return app.project.tracks[0].clips[0].notes.length;'), 3);
   // Played by hand: holding three keys sounds one at a time.
+  // (Firefox takes a moment to get its clock going.)
+  await t.run('engine.wake(); while (!(engine.ctx.currentTime > 0.1)) await new Promise((r) => setTimeout(r, 30));');
   await t.run(`window.played = []; const on = engine.noteOn.bind(engine); engine.noteOn = (x, p, v) => { played.push(p); return on(x, p, v); };`);
   for (const k of ['a', 'd', 'g']) await t.page.keyboard.down(k);
   await t.page.waitForTimeout(1300);
@@ -164,7 +196,7 @@ async function mastering() {
   step(`spatial mastering, and ${styles.length} AutoPitch styles`);
 }
 
-const results = await Promise.allSettled([instruments, kits, arpeggiator, mastering].filter((f) => !process.env.ONLY || f.name === process.env.ONLY).map((f) => f()));
+const results = await Promise.allSettled([instruments, kits, arpeggiator, samePlace, firstThingsFirst, mastering].filter((f) => !process.env.ONLY || f.name === process.env.ONLY).map((f) => f()));
 await browser.close();
 server.close();
 for (const r of results) if (r.status === 'rejected') { console.error(r.reason); process.exitCode = 1; }

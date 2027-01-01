@@ -62,7 +62,7 @@ export async function openMic(ctx, { hear = null } = {}) {
       const total = last.frame + last.channels[0].length - chunks[0].frame;
       const length = total - skip;
       if (length < ctx.sampleRate * 0.1) return null;
-      const count = chunks[0].channels.length;
+      const count = Math.max(...new Set(chunks.map((c) => c.channels.length)));
       const buffer = new AudioBuffer({ length, numberOfChannels: count, sampleRate: ctx.sampleRate });
       for (let ch = 0; ch < count; ch++) {
         const out = buffer.getChannelData(ch);

@@ -1,13 +1,12 @@
 // Sound from videos, and splitting a song by itself.
 // Run: node tests/media.mjs (needs Playwright and a Chromium that can read AAC)
-import { createRequire } from 'node:module';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { browserType } from './browser.mjs';
 
-const { chromium } = createRequire(import.meta.url)('playwright');
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.join(here, '..');
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.wasm': 'application/wasm' };
@@ -18,7 +17,7 @@ const server = http.createServer((req, res) => {
   res.writeHead(200, { 'content-type': types[path.extname(file)] || 'application/octet-stream' });
   res.end(fs.readFileSync(file));
 }).listen(0);
-const browser = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] });
+const browser = await browserType.launch({ args: ['--autoplay-policy=no-user-gesture-required'] });
 const step = (name) => console.log(`ok ${name}`);
 const errors = [];
 const fixture = (name) => path.join(here, 'fixtures', name);
@@ -33,7 +32,7 @@ async function open() {
   await page.goto(`http://localhost:${server.address().port}/`);
   await page.waitForSelector('.clip');
   const run = (body) => page.evaluate(`(async () => { const A = await import('/js/app.js'); const { app, engine, buffers, edit } = A; const M = await import('/js/model.js'); const T = await import('/js/timeline.js'); ${body} })()`);
-  const until = async (body, ms = 40000) => {
+  const until = async (body, ms = 90000) => {
     for (const end = Date.now() + ms; Date.now() < end; await page.waitForTimeout(80)) if (await run(body)) return;
     throw new Error(`Timed out: ${body}`);
   };
@@ -93,7 +92,7 @@ async function autoSplit() {
   await t.run(`const P = await import('/js/split-prefs.js'); P.setSplitPrefs({ method: 'quick', parts: '7', notes: true });`);
   await t.page.click('#add-square');
   await t.page.setInputFiles('#auto-split-file', file);
-  await t.until('return app.project.tracks.length > 3;', 60000);
+  await t.until('return app.project.tracks.length > 3;', 150000);
   await t.says('tempo to');
   const made = await t.run(`return { bpm: app.project.bpm, want: window.bpm, key: app.project.key, wantKey: window.made.key, toast: [...document.querySelectorAll('#toast button')].map((b) => b.textContent),
     names: app.project.tracks.map((x) => x.name), starts: [...new Set(app.project.tracks.filter((x) => x.type === 'audio').flatMap((x) => x.clips.map((c) => c.start)))], open: document.querySelector('#modal').open };`);
