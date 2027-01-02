@@ -35,7 +35,8 @@ export async function openMic(ctx, { hear = null } = {}) {
       source.connect(tuner).connect(hear.into);
     } catch (err) { console.warn('Not heard while singing', err); } // the take itself does not need it
   }
-  const inputLatency = stream.getAudioTracks()[0].getSettings().latency || 0;
+  const [input] = stream.getAudioTracks();
+  const inputLatency = input.getSettings().latency || 0;
 
   const close = () => {
     node.port.onmessage = null;
@@ -48,7 +49,21 @@ export async function openMic(ctx, { hear = null } = {}) {
 
   return {
     close,
+    label: input.label,
     heard: !!tuner,
+    // Opening a microphone can hold all sound up for a second or two, while the browser or a Bluetooth
+    // headset changes over. What is played meanwhile comes out late, so wait until both keep moving.
+    async settled(most = 3000) {
+      const end = performance.now() + most;
+      let clock = ctx.currentTime;
+      let count = chunks.length;
+      for (let calm = 0; calm < 3 && performance.now() < end;) {
+        await new Promise((r) => setTimeout(r, 100));
+        calm = ctx.currentTime > clock && chunks.length > count ? calm + 1 : 0;
+        clock = ctx.currentTime;
+        count = chunks.length;
+      }
+    },
     // The loudest sample since the last look, and of the whole take.
     level() { const v = recent; recent = 0; return v; },
     get loudest() { return loudest; },

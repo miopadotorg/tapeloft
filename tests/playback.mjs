@@ -73,12 +73,12 @@ async function open({ safari = false, micGain = 1 } = {}) {
   const pause = () => run('engine.pause();');
   const empty = async () => { await run(`await A.openProject(M.newProject('Test')); T.openPanel(null);`); };
   const record = async (ms = 2500) => {
-    await until('return !!app.recording;');
+    await until('return !!app.recording;', 30000); // the song is made first
     await page.waitForTimeout(ms);
     await page.click('.big-record');
     await until('return !app.recording && app.project.tracks.some((t) => t.clips.length);');
   };
-  const says = (text) => page.waitForFunction((t) => !document.querySelector('#toast').hidden && document.querySelector('#toast').textContent.includes(t), text);
+  const says = (text, timeout = 8000) => page.waitForFunction((t) => !document.querySelector('#toast').hidden && document.querySelector('#toast').textContent.includes(t), text, { timeout });
   return { page, context, run, until, loudness, play, pause, empty, record, says };
 }
 
@@ -176,7 +176,7 @@ async function slowStart() {
     window.AudioContext = class extends Real { constructor(o) { super(o); suspend.call(this); window.letGo = () => resume.call(this); } resume() { return Promise.resolve(); } };
   });
   await t.page.locator('[data-act="play"]:visible').first().click();
-  await t.says('Waiting for the browser');
+  await t.says('Waiting for the browser', 30000); // the song is made first
   assert.equal(await t.run('return engine.playing && engine.ctx.currentTime < 0.1;'), true);
   await t.run('letGo();');
   await t.until('return engine.now() > 0.5;', 15000);

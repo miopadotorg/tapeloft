@@ -73,5 +73,5 @@ export function micTest() {
     }, 4000);
   });
 
-  screen('', 'Microphone test', () => { alive = false; stop(); }, status, meter, h('div', { class: 'toolbar center' }, start, play), details);
+  screen('', 'Microphone test', () => { alive = false; stop(); }, status, meter, h('div', { class: 'toolbar center' }, start, play, h('button', { class: 'pill', onclick: async () => (await import('./timing.js')).timingScreen() }, 'Voice timing')), details);
 }

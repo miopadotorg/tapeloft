@@ -1,4 +1,5 @@
 // Projects and recorded audio live in IndexedDB; memory is the fallback when it is blocked.
+// What is in memory is newer than what is stored: it waits to be written, or could not be.
 const memory = { projects: new Map(), audio: new Map() };
 let dbPromise;
 export let persistent = true;
@@ -34,15 +35,18 @@ async function run(store, mode, action) {
 
 export async function put(store, value) {
   memory[store].set(value.id, value);
-  await run(store, 'readwrite', (s) => s.put(value));
+  const key = await run(store, 'readwrite', (s) => s.put(value));
+  // Recordings are large, so one that is stored need not stay in memory too.
+  if (key != null && memory[store].get(value.id) === value) memory[store].delete(value.id);
 }
 
 export async function get(store, id) {
-  return (await run(store, 'readonly', (s) => s.get(id))) ?? memory[store].get(id);
+  return memory[store].get(id) ?? run(store, 'readonly', (s) => s.get(id));
 }
 
 export async function all(store) {
-  return (await run(store, 'readonly', (s) => s.getAll())) ?? [...memory[store].values()];
+  const stored = (await run(store, 'readonly', (s) => s.getAll())) ?? [];
+  return [...new Map([...stored.map((v) => [v.id, v]), ...memory[store]]).values()];
 }
 
 export async function remove(store, id) {

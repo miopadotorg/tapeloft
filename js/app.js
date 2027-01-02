@@ -1,5 +1,5 @@
 // Shared application state: the open project, selection and undo history.
-import { BAR, newProject, newTrack, newNoteClip, clamp, setBar, upgrade } from './model.js';
+import { BAR, audioIdsIn, newProject, newTrack, newNoteClip, clamp, setBar, upgrade } from './model.js';
 import { presetRack } from './effects.js';
 import { ensureKit } from './sampler.js';
 import { loadSounds } from './sampled.js';
@@ -8,6 +8,7 @@ import { Engine } from './engine.js';
 import { LOOPS } from './loops.js';
 import * as storage from './storage.js';
 import { diff, apply } from './diff.js';
+import { allVersions, keepVersion, removeVersions } from './history.js';
 
 export const buffers = new Map();
 
@@ -143,19 +144,48 @@ export async function storeAudio(id, buffer) {
   }
 }
 
-const audioIdsIn = (project) => project.tracks.flatMap((t) => [...t.clips.filter((c) => c.type === 'audio'), ...(t.pads || [])]
-  .flatMap((c) => [c.audioId, c.originalAudioId, c.pitch?.from, c.pitch?.to, ...(c.takes || [])].filter(Boolean)));
+// Put a saved song in the bin. It stays there for 30 days.
+export const BIN_DAYS = 30;
+export async function binSong(id) {
+  const rec = await storage.get('projects', id);
+  if (rec) await storage.put('projects', { ...rec, deleted: Date.now() });
+}
+export async function unbinSong(id) {
+  const { deleted, ...rec } = await storage.get('projects', id);
+  await storage.put('projects', rec);
+}
+export async function emptyBin() {
+  for (const rec of await storage.all('projects')) if (rec.deleted < Date.now() - BIN_DAYS * 86400e3) await deleteSong(rec.data);
+}
 
-// Delete a saved song, and its recordings unless another song, an undo step or a copied clip still uses them.
+// Delete a saved song for good, with its versions, and its recordings unless another song, an undo step or
+// a copied clip still uses them.
 export async function deleteSong(project, alsoKeep) {
+  const versions = await allVersions();
+  const own = [project, ...versions.filter((v) => v.song === project.id).map((v) => v.data)];
   await storage.remove('projects', project.id);
+  await removeVersions(project.id);
   const others = (await storage.all('projects')).map((rec) => rec.data);
-  const inUse = JSON.stringify([others, app.project, app.undoStack, app.redoStack, alsoKeep]);
-  for (const id of new Set(audioIdsIn(project))) {
+  const inUse = JSON.stringify([others, versions.filter((v) => v.song !== project.id).map((v) => v.data), app.project, app.undoStack, app.redoStack, alsoKeep]);
+  for (const id of new Set(own.flatMap(audioIdsIn))) {
     if (id.startsWith('kit-') || inUse.includes(`"${id}"`)) continue;
     buffers.delete(id);
     await storage.remove('audio', id);
   }
+}
+
+// Make the open song what it was in an earlier version. Undo takes it back.
+export async function bringBack(version) {
+  await hooks.stop();
+  engine.pause();
+  await keepVersion(app.project);
+  const was = upgrade(structuredClone(version.data));
+  await loadAudio(was);
+  edit(() => apply(app.project, diff(app.project, was, (path, key) => !path.length && ['id', 'cloud'].includes(key))), { audio: true });
+  if (!track()) app.trackId = app.project.tracks[0]?.id ?? null;
+  app.clipId = null;
+  refresh();
+  await flushSave();
 }
 
 async function loadAudio(project) {

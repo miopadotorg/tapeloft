@@ -5,6 +5,7 @@ import { saveFile, isHosted } from './files.js';
 import { details, coverCanvas } from './publish.js';
 import { screen } from './screens.js';
 import { h } from './dom.js';
+import { recordOffset } from './offset.js';
 
 const SHAPES = {
   square: { name: 'Square', width: 720, height: 720 },
@@ -315,8 +316,7 @@ export async function videoScreen() {
       song.start(t0);
       // What is heard, sung along to and picked up again arrives this much later than it was sent.
       const input = camera.getAudioTracks()[0]?.getSettings().latency || 0;
-      let extra = 0;
-      try { extra = Number(localStorage.getItem('tapeloft.offset')) / 1000 || 0; } catch { /* storage blocked */ }
+      const extra = recordOffset() / 1000;
       const skip = Math.max(0, t0 - zero + (ctx.outputLatency || ctx.baseLatency || 0) + input + extra);
       let discard = false;
       take = {

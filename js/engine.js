@@ -87,6 +87,10 @@ export function createMaster(ctx) {
   return { input, output, set };
 }
 
+// How much later the song is heard than it was sent: a compressor looks 6 ms ahead, and every sound goes
+// through two (glue and limiter). A singer follows what is heard, so takes are moved back by this.
+export const SONG_DELAY = 0.012;
+
 // Firefox's own compressor holds on longer after a sharp hit, which made drums softer there.
 const FIREFOX = /Firefox\//.test(navigator.userAgent);
 

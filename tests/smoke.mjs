@@ -37,8 +37,6 @@ const page = await context.newPage();
 const errors = [];
 page.on('pageerror', (e) => errors.push(e.message));
 page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource|ICE failed/.test(m.text())) errors.push(m.text()); });
-// Lets the MP3 check run without network access.
-if (process.env.LAME_PATH) await page.route('**/lame.min.js', async (route) => route.fulfill({ body: await readFile(process.env.LAME_PATH), contentType: 'text/javascript' }));
 
 const state = () => page.evaluate(async () => {
   const { app, engine } = await import('/js/app.js');
@@ -154,7 +152,6 @@ step('automation, panels and mastering open');
 
 await page.click('#export');
 for (const [id, magic] of [['wav', 'RIFF'], ['mp3', null], ['project', '{"app"']]) {
-  if (id === 'mp3' && !process.env.LAME_PATH) continue;
   const [download] = await Promise.all([page.waitForEvent('download', { timeout: 60000 }), page.click(`#export-${id}`)]);
   const data = await readFile(await download.path());
   assert.ok(data.length > 1000);

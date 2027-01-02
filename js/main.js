@@ -1,16 +1,21 @@
 // App shell: header, transport, recording, import and shortcuts.
 import { BAR, clearBlank, newNoteClip, newProject, newTrack, uid, clamp, keyName, voiceName, isVoice, canRecordVoice } from './model.js';
 import { liveTuning } from './autotune-card.js';
-import { app, engine, buffers, hooks, edit, begin, end, track, onChange, refresh, undo, redo, flushSave, storeAudio, openProject, demoProject, setTempo } from './app.js';
+import { app, engine, buffers, hooks, edit, begin, end, track, onChange, refresh, undo, redo, flushSave, storeAudio, openProject, demoProject, setTempo, emptyBin } from './app.js';
 import * as storage from './storage.js';
 import { $, h, toast, menu, modal } from './dom.js';
 import { icon } from './icons.js';
+import { SONG_DELAY } from './engine.js';
 import * as timeline from './timeline.js';
 import { deleteNote } from './editors.js';
 import { renderPanel, showPanel, updateMeters } from './panels.js';
 import { renderLibrary, makeSomething } from './library.js';
 import { typingKey, recording, closeNote } from './instruments.js';
-import { addTrackDialog, keyDialog, songsDialog, settingsDialog, exportDialog, masteringScreen, metronomeDialog, recordOffset, watchDialog } from './screens.js';
+import { addTrackDialog, keyDialog, songsDialog, settingsDialog, exportDialog, masteringScreen, metronomeDialog, watchDialog } from './screens.js';
+import { offerTiming, recordOffset, useDevices } from './offset.js';
+import { afterSave } from './history.js';
+import { folder, inWords, openBackup, startBackups } from './backup.js';
+import { startOffline } from './offline.js';
 import { openMic } from './recorder.js';
 import { readProjectFile, stemNames } from './files.js';
 import { takeClip } from './takes.js';
@@ -265,6 +270,8 @@ async function toggleRecord() {
       const tuning = liveTuning(t);
       const into = tuning && engine.graph.chains.get(t.id)?.input;
       mic = await openMic(engine.ctx, { hear: into ? { tuning, into } : null });
+      await useDevices(mic.label);
+      await mic.settled();
       if (tuning && !mic.heard) toast('This browser cannot tune your voice while you sing. The take will still be tuned.');
     }
     engine.pause();
@@ -309,13 +316,14 @@ async function stopRecording() {
   engine.pause();
   const t = app.project.tracks.find((x) => x.id === trackId);
   if (mic) {
-    const buffer = mic.finish(time, recordOffset());
+    const buffer = mic.finish(time, recordOffset() + SONG_DELAY * 1000);
     engine.afterMic();
     if (!buffer || !t) toast('Nothing was recorded.');
     else {
       const gain = levelVoice(buffer);
       if (!gain) toast('That recording is silent. Check that the microphone is not muted, then record again.');
       else if (!audible(app.project, t)) toast(`Saved, but “${t.name}” cannot be heard: it is muted, or another track is on solo. Change that in the Mixer.`);
+      else if (offerTiming()) toast('Saved. Press play to hear it. Does your voice land late or early?', [['Fix the timing', async () => (await import('./timing.js')).timingScreen()]]);
       else toast('Saved. Press play to hear it.');
       const { loop, bpm, sig } = app.project;
       const seconds = ((loop.end - loop.start) * 60) / bpm;
@@ -377,7 +385,7 @@ async function importMidi(file) {
 
 // Several recordings at once are the tracks of one song: each gets its own track, and they start together.
 async function importFiles(chosen, { ownTracks = false } = {}) {
-  const isAudio = (f) => !/\.(json|midi?)$/i.test(f.name);
+  const isAudio = (f) => !/\.(json|midi?|zip)$/i.test(f.name);
   const files = [...chosen].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
   const audio = files.filter(isAudio);
   const apart = ownTracks || audio.length > 1;
@@ -397,6 +405,11 @@ async function importFiles(chosen, { ownTracks = false } = {}) {
         continue;
       }
       if (/\.midi?$/.test(lower)) { await importMidi(file); continue; }
+      if (lower.endsWith('.zip')) {
+        toast('Opening the backup…');
+        toast(inWords(await openBackup(file)));
+        continue;
+      }
       if (isVideo(file)) toast(`Taking the sound from “${file.name}”…`);
       const buffer = await readSound(file);
       const name = names[audio.indexOf(file)];
@@ -505,7 +518,7 @@ function bind() {
   addEventListener('drop', (e) => { e.preventDefault(); if (e.dataTransfer.files.length) importFiles([...e.dataTransfer.files]); });
   document.addEventListener('toast', (e) => toast(e.detail));
   document.addEventListener('history', updateHistory);
-  document.addEventListener('saved', () => { $('#saved-time').textContent = savedText(); });
+  document.addEventListener('saved', () => { $('#saved-time').textContent = savedText(); afterSave(app.project); });
   timeline.isPhone.addEventListener('change', refresh);
   timeline.isShort.addEventListener('change', refresh);
   addEventListener('resize', () => timeline.render());
@@ -565,6 +578,12 @@ async function start() {
   requestAnimationFrame(frame);
   followInvite();
   startNearby();
+  startOffline();
+  emptyBin().catch((err) => console.warn(err));
+  const open = async () => (await import('./keep.js')).backupScreen();
+  startBackups((count) => (folder.state === 'asleep'
+    ? toast('Automatic backups are paused until you allow the folder again.', [['Backup', open]])
+    : toast(`${count} song${count > 1 ? 's are' : ' is'} only in this browser. Make a copy to keep ${count > 1 ? 'them' : 'it'} safe.`, [['Back up', open]]))).catch((err) => console.warn(err));
 }
 
 function followInvite() {

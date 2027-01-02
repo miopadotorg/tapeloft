@@ -1,5 +1,22 @@
 # Changelog
 
+## 2.1
+
+- **Works offline.** After the first visit the Tapeloft site opens and works without internet: recording, mixing and export, with the instruments you have used. **Settings > Install and offline** installs it as an app, and gets all instruments and the splitter for offline use
+- **Updates when you say so.** A new version is fetched in the background, checked, and used when you press **Use it now**
+- **Backup.** One file holds every song, recording and effect preset. Opening it never replaces a song you have. In Chrome and Edge, choose a folder and every song is written there as you work; elsewhere you are reminded once a week
+- **History.** Tapeloft keeps earlier versions of each song by itself. Go back to one (Undo takes you back), open it as a copy, or name one to keep it
+- **Deleted songs** can be put back for 30 days
+- **Voice timing.** Eight clicks measure how late this device records, and your voice lands on the beat from then on. Each microphone and pair of headphones is remembered
+- MP3 export no longer needs internet
+
+Fixed on the way:
+
+- Takes landed 12 ms behind the beat on every device, from the delay of the song's own mastering
+- In Firefox, the song could start while the microphone was still being switched on, and the first seconds were recorded unevenly
+- A project file keeps what a pitch-edited voice was made from, so its notes can still be edited
+- Recordings are no longer kept in memory twice
+
 ## 2.0
 
 - **New look**, closer to the studios people come from: a rounder typeface (Lexend), blue-black panels, clips in full colour, sliders in the colour of their track, mute and solo at the edge of each track, and a ruler with beats and a red loop

@@ -1,4 +1,6 @@
 // Encoding and saving: WAV, MP3, zip and project files.
+import { audioIdsIn } from './model.js';
+
 export function encodeWav(buffer) {
   const channels = buffer.numberOfChannels;
   const bytes = buffer.length * channels * 2;
@@ -21,7 +23,7 @@ export function encodeWav(buffer) {
 }
 
 export async function encodeMp3(buffer) {
-  if (!window.lamejs) throw new Error('The MP3 encoder did not load. Check your connection, or export WAV.');
+  if (!window.lamejs) throw new Error('The MP3 encoder did not load. Reload the page, or export WAV.');
   const encoder = new window.lamejs.Mp3Encoder(2, buffer.sampleRate, 192);
   const toInt = (f) => {
     const out = new Int16Array(f.length);
@@ -46,8 +48,8 @@ const CRC = Uint32Array.from({ length: 256 }, (_, n) => {
   return c >>> 0;
 });
 
-// Uncompressed zip of [name, bytes] pairs.
-export function zipFiles(files) {
+// Makes an uncompressed zip, one file at a time, so that a large one need not fit in memory twice.
+export function zipWriter() {
   const record = (size, fields) => {
     const v = new DataView(new ArrayBuffer(size));
     for (const [at, value, width] of fields) width === 4 ? v.setUint32(at, value, true) : v.setUint16(at, value, true);
@@ -57,22 +59,70 @@ export function zipFiles(files) {
   const directory = [];
   let offset = 0;
   let listed = 0;
-  for (const [name, data] of files) {
-    let crc = 0xffffffff;
-    for (let i = 0; i < data.length; i++) crc = CRC[(crc ^ data[i]) & 255] ^ (crc >>> 8);
-    crc = (crc ^ 0xffffffff) >>> 0;
-    const file = new TextEncoder().encode(name);
-    const common = (base) => [[base, 20, 2], [base + 2, 0x800, 2], [base + 8, 0x21, 2], [base + 10, crc, 4], [base + 14, data.length, 4], [base + 18, data.length, 4], [base + 22, file.length, 2]];
-    const local = record(30, [[0, 0x04034b50, 4], ...common(4)]);
-    const central = record(46, [[0, 0x02014b50, 4], [4, 20, 2], ...common(6), [42, offset, 4]]);
-    body.push(local, file, data);
-    directory.push(central, file);
-    offset += local.length + file.length + data.length;
-    listed += central.length + file.length;
-  }
-  const end = record(22, [[0, 0x06054b50, 4], [8, files.length, 2], [10, files.length, 2], [12, listed, 4], [16, offset, 4]]);
-  return new Blob([...body, ...directory, end], { type: 'application/zip' });
+  return {
+    add(name, data) {
+      let crc = 0xffffffff;
+      for (let i = 0; i < data.length; i++) crc = CRC[(crc ^ data[i]) & 255] ^ (crc >>> 8);
+      crc = (crc ^ 0xffffffff) >>> 0;
+      const file = new TextEncoder().encode(name);
+      const common = (base) => [[base, 20, 2], [base + 2, 0x800, 2], [base + 8, 0x21, 2], [base + 10, crc, 4], [base + 14, data.length, 4], [base + 18, data.length, 4], [base + 22, file.length, 2]];
+      const local = record(30, [[0, 0x04034b50, 4], ...common(4)]);
+      const central = record(46, [[0, 0x02014b50, 4], [4, 20, 2], ...common(6), [42, offset, 4]]);
+      if (offset + data.length > 0xfff00000 || directory.length > 120000) throw new Error('This is more than fits in one file (4 GB).');
+      body.push(local, file, new Blob([data]));
+      directory.push(central, file);
+      offset += local.length + file.length + data.length;
+      listed += central.length + file.length;
+    },
+    finish() {
+      const count = directory.length / 2;
+      const end = record(22, [[0, 0x06054b50, 4], [8, count, 2], [10, count, 2], [12, listed, 4], [16, offset, 4]]);
+      return new Blob([...body, ...directory, end], { type: 'application/zip' });
+    }
+  };
 }
+
+// Uncompressed zip of [name, bytes] pairs.
+export function zipFiles(files) {
+  const zip = zipWriter();
+  for (const [name, data] of files) zip.add(name, data);
+  return zip.finish();
+}
+
+// Opens a zip: a map from each name in it to a function that reads that file.
+export async function readZip(blob) {
+  const broken = () => new Error('This file is damaged or not a zip.');
+  const view = async (from, to) => new DataView(await blob.slice(from, to).arrayBuffer());
+  const tailAt = Math.max(0, blob.size - 65557);
+  const tail = await view(tailAt, blob.size);
+  let at = tail.byteLength - 22;
+  while (at >= 0 && tail.getUint32(at, true) !== 0x06054b50) at--;
+  if (at < 0) throw broken();
+  const count = tail.getUint16(at + 10, true);
+  const from = tail.getUint32(at + 16, true);
+  const list = await view(from, from + tail.getUint32(at + 12, true));
+  const files = new Map();
+  for (let i = 0, p = 0; i < count; i++) {
+    if (p + 46 > list.byteLength || list.getUint32(p, true) !== 0x02014b50) throw broken();
+    const [method, size, full, nameLength] = [list.getUint16(p + 10, true), list.getUint32(p + 20, true), list.getUint32(p + 24, true), list.getUint16(p + 28, true)];
+    const head = list.getUint32(p + 42, true);
+    const name = new TextDecoder().decode(new Uint8Array(list.buffer, p + 46, nameLength));
+    files.set(name, async () => {
+      const local = await view(head, head + 30);
+      if (local.byteLength < 30 || local.getUint32(0, true) !== 0x04034b50) throw broken();
+      const start = head + 30 + local.getUint16(26, true) + local.getUint16(28, true);
+      let data = blob.slice(start, start + size);
+      // Packed again by another program.
+      if (method === 8) data = await new Response(data.stream().pipeThrough(new DecompressionStream('deflate-raw'))).blob();
+      else if (method) throw broken();
+      if (data.size !== full) throw broken();
+      return new Uint8Array(await data.arrayBuffer());
+    });
+    p += 46 + nameLength + list.getUint16(p + 30, true) + list.getUint16(p + 32, true);
+  }
+  return files;
+}
+
 // The names of a set of files as track names: "My Song - Drums.wav" and "My Song - Bass.wav"
 // become "Drums" and "Bass" in a song called "My Song".
 export function stemNames(files) {
@@ -99,10 +149,7 @@ export function projectFile(project, buffers) {
     // Built-in pad sounds are synthesized again on load.
     if (id && !id.startsWith('kit-') && buffers.has(id)) audio[id] ??= toBase64(encodeWav(buffers.get(id)));
   };
-  for (const t of project.tracks) {
-    for (const c of t.clips) if (c.type === 'audio') { keep(c.audioId); keep(c.originalAudioId); c.takes?.forEach(keep); }
-    for (const pad of t.pads || []) keep(pad.audioId);
-  }
+  audioIdsIn(project).forEach(keep);
   // The link to a shared song stays out of the file.
   return new Blob([JSON.stringify({ app: 'tapeloft', project: { ...project, cloud: undefined }, audio })], { type: 'application/json' });
 }

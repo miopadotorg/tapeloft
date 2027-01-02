@@ -1,6 +1,6 @@
 # Tapeloft
 
-Version 2.0. See [CHANGELOG.md](CHANGELOG.md).
+Version 2.1. See [CHANGELOG.md](CHANGELOG.md).
 
 A multitrack music studio that runs in the browser: an original alternative to online studios such as BandLab. It is a static site with no build step. An optional small server shares it over your Wi-Fi.
 
@@ -18,7 +18,7 @@ It is a folder of static files, so any static host with https works. With GitHub
 
 ## Test it on your phone
 
-Open the hosted address, then **Settings > Test microphone**. It records four seconds through the same path as a real take, shows the level and plays it back. Then record a take over a beat with headphones on, and adjust **Recording delay fix** if it lands late. Automated tests only use a simulated microphone.
+Open the hosted address, then **Settings > Test microphone**. It records four seconds through the same path as a real take, shows the level and plays it back. Then record a take over a beat with headphones on, and use **Settings > Measure it for me** if it lands late. Automated tests only use a simulated microphone.
 
 ## Layouts
 
@@ -40,8 +40,30 @@ Open the hosted address, then **Settings > Test microphone**. It records four se
 - **Video files:** MP4, MOV and WebM import as sound only; the picture is never loaded from an ordinary MP4 or MOV
 - **Publish:** cover art, share, a video (of the cover art, or of your own footage from a file or the camera), and a release package (WAV, 3000 px cover, details) for a distributor
 - Export to MP3, WAV or a project file. Import audio, MIDI and project files.
+- **Keeping songs:** backups, a history of each song, and a bin for deleted ones
+- **Offline:** installs as an app, and works without internet
 
-Songs are saved in the browser. Clearing site data deletes them, so export a project file to keep a copy.
+### Keeping your songs safe
+
+Songs are saved in the browser. Clearing the site's data deletes them, and a browser may do that by itself when space runs low (Safari after a week without a visit, unless Tapeloft is installed). So keep a copy outside it, under **Songs > Backup**:
+
+- **Back up all songs** makes one zip with every song, its recordings (as WAV) and your effect presets. Opening it adds what is missing. A song that is different here comes in as a copy.
+- **Choose a folder** (Chrome and Edge) writes each song that changed there, at most every ten minutes and when you leave the page. In a folder that Google Drive, Dropbox or OneDrive keeps online, that is a copy online too. The browser may ask again after a restart; Backup then shows **Resume**.
+- Other browsers cannot write to a folder, so Tapeloft reminds you once a week when there is something new.
+
+**Songs > History** has earlier versions of the open song: one when you open it and one every ten minutes of work. All of the last day are kept, then one a day, then one a week, 60 at most; ones you name stay. They are in the browser too and not in a backup.
+
+### Offline
+
+The hosted site stores itself on the device on the first visit (about 1 MB) and then opens without internet. Instruments stay once used; **Settings > Install and offline** gets all that ship with the app (30 MB) and the models of the fast splitter, beat finder and audio to MIDI (44 MB). Inviting people, the community and first-time downloads need internet.
+
+- On iPhone and iPad an installed app keeps its own songs, apart from Safari's. Back up in Safari first, then open that file in the app.
+- It needs https. The copy inside claude.ai, a copy on `localhost` and the Wi-Fi computer are not stored this way.
+- **After changing any file, run `node tools/build-offline.mjs`.** It lists every file with its hash in `sw-files.js`. A file that does not match is refused, so without this people keep the version they have. `js/config.js` is the exception.
+
+### Voice timing
+
+Recordings arrive late, by an amount that differs per device and is large with Bluetooth. **Settings > Measure it for me** plays eight clicks, finds them in the recording and sets **Recording delay fix**. Measured through a sound server with Firefox, and through made-up rooms in Chromium and Firefox, takes then land within 1 ms of the beat. Real phones and Bluetooth headphones have not been measured.
 
 ### AI tools
 
@@ -138,7 +160,7 @@ No account and no Supabase is involved.
 - **Anyone on the same Wi-Fi who has the address can use the community.** A shared song still needs its invite link. Do not run it on public Wi-Fi.
 - If the computer's network address changes, the other devices see it as a new site: they get the warning again and need a new invite link.
 - Songs you made at another address (a web host, or the copy inside claude.ai) are not there. Export a project file and import it.
-- On a Wi-Fi without internet, MP3 export, downloading AI models and the instruments that do not ship with the app are unavailable. Published tracks are then stored as WAV.
+- On a Wi-Fi without internet, downloading AI models and the instruments that do not ship with the app are unavailable.
 
 ## Collaboration
 
@@ -202,7 +224,7 @@ Delivery to streaming services and royalty payments, paid plans, paid promotion,
 - AI SongStarter: [Magenta](https://github.com/magenta/magenta-js) (Apache 2.0).
 - Describe a sound: [Transformers.js](https://github.com/huggingface/transformers.js) with [paraphrase-multilingual-MiniLM-L12-v2](https://huggingface.co/sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2) (Apache 2.0).
 
-MP3 export loads [lamejs](https://github.com/zhuker/lamejs) from cdnjs, so it needs a connection.
+MP3 export uses [lamejs](https://github.com/zhuker/lamejs) (LGPL), which ships with the app in `js/vendor/`.
 
 ## Test
 
@@ -226,6 +248,12 @@ node tests/ai.mjs
 
 ```bash
 node tests/playback.mjs
+```
+
+`tests/keep.mjs` checks offline use and updates, backups, history, the bin and voice timing. With `songs`, `timing` or `offline` after it, it runs that part only. `REAL_SOUND=1` with `BROWSER=firefox` measures the timing through the computer's own output and microphone.
+
+```bash
+node tests/keep.mjs
 ```
 
 `tests/media.mjs` imports the small videos in `tests/fixtures/` and splits songs by itself.

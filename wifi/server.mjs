@@ -90,11 +90,11 @@ const reply = (res, status, value, headers = {}) => {
   res.end(data);
 };
 
-const APP_TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.txt': 'text/plain', '.woff2': 'font/woff2', '.wasm': 'application/wasm', '.bin': 'application/octet-stream' };
+const APP_TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.txt': 'text/plain', '.woff2': 'font/woff2', '.png': 'image/png', '.webmanifest': 'application/manifest+json', '.wasm': 'application/wasm', '.bin': 'application/octet-stream' };
 function serveApp(res, pathname) {
   const name = pathname === '/' ? '/index.html' : pathname;
   // Only the app itself: never this folder, where the keys and everyone's data are.
-  if (!/^\/(index\.html|(css|js|samples)\/[\w./-]+)$/.test(name) || name.includes('..')) return reply(res, 404, { error: 'Not found' });
+  if (!/^\/(index\.html|manifest\.webmanifest|(css|icons|js|samples)\/[\w./-]+)$/.test(name) || name.includes('..')) return reply(res, 404, { error: 'Not found' });
   if (name === '/js/config.js') {
     const address = addresses[0] ? `https://${addresses[0]}:${port}/` : '';
     return reply(res, 200, `export const SUPABASE_URL = '';\nexport const SUPABASE_KEY = '';\nexport const WIFI = true;\nexport const WIFI_URL = ${JSON.stringify(address)};\n`, { 'content-type': APP_TYPES['.js'] });

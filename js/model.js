@@ -145,3 +145,7 @@ export function splitClip(clip, at, bpm) {
   }
   return [a, b];
 }
+
+// Every sound a song needs: recordings, what they were made from, takes and sampler pads.
+export const audioIdsIn = (project) => project.tracks.flatMap((t) => [...t.clips.filter((c) => c.type === 'audio'), ...(t.pads || [])]
+  .flatMap((c) => [c.audioId, c.originalAudioId, c.pitch?.from, c.pitch?.to, ...(c.takes || [])].filter(Boolean)));

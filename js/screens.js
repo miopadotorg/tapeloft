@@ -1,18 +1,19 @@
 // Dialogs and full screens: new track, key, songs, export, help, tuner, metronome, looper and mastering.
 import { VERSION } from './version.js';
 import { isEmptyTrack, NOTE_NAMES, newNoteClip, newProject, newTrack, uid, clamp, keyName } from './model.js';
-import { app, engine, buffers, edit, begin, end, track, refresh, openProject, demoProject, flushSave, setTempo, deleteSong } from './app.js';
+import { app, engine, buffers, edit, begin, end, track, refresh, openProject, demoProject, flushSave, setTempo, binSong } from './app.js';
 import * as storage from './storage.js';
 import { renderMix, createMaster, limiterNode, MASTER_PRESETS, BUFFERS, bufferSetting, PLAYBACK, playbackSetting } from './engine.js';
 import { encodeWav, encodeMp3, zipOne, projectFile, saveFile, isHosted } from './files.js';
 import { $, h, modal, slider } from './dom.js';
 import { icon } from './icons.js';
-import { openPanel, drawWave, copiedClip } from './timeline.js';
+import { openPanel, drawWave } from './timeline.js';
 import { detectPitch, hzToMidi } from './pitch.js';
 import { analyseTone } from './dsp.js';
 import { addInstrument } from './library.js';
 import { SOUND_FILES, readSound } from './media.js';
 import { looperView, stopLooper } from './looper.js';
+import { LEAST, MOST, recordOffset, setOffset } from './offset.js';
 
 // A dialog that runs `cleanup` when it closes or is replaced.
 let dispose = null;
@@ -91,10 +92,6 @@ export function keyDialog() {
 }
 
 // ---- Songs ----
-let offset = 0;
-try { offset = Number(localStorage.getItem('tapeloft.offset')) || 0; } catch { /* storage blocked */ }
-export const recordOffset = () => offset;
-
 // BandLab has no project file that others can read, so a song moves over track by track.
 function bringSongDialog(bring) {
   const tempo = h('input', { type: 'number', id: 'bring-bpm', class: 'field-input', min: 40, max: 240, placeholder: '120' });
@@ -121,8 +118,11 @@ function bringSongDialog(bring) {
 
 export async function songsDialog(beforeOpen, bring) {
   await flushSave();
-  const list = (await storage.all('projects')).sort((a, b) => b.updated - a.updated);
+  const saved = (await storage.all('projects')).sort((a, b) => b.updated - a.updated);
+  const list = saved.filter((rec) => !rec.deleted);
+  const binned = saved.length - list.length;
   const open = async (p) => { close(); await beforeOpen(); await openProject(p); };
+  const bin = h('button', { class: 'pill', id: 'bin', hidden: !binned, onclick: async () => (await import('./keep.js')).binScreen(beforeOpen, bring) }, 'Deleted songs');
   const close = screen('', 'Songs', null,
     h('div', { class: 'toolbar' },
       h('button', {
@@ -136,24 +136,24 @@ export async function songsDialog(beforeOpen, bring) {
       h('button', { class: 'pill', onclick: () => open(demoProject()) }, 'New demo song'),
       h('button', { class: 'pill', onclick: () => { close(); $('#file').click(); } }, 'Open a file'),
       h('button', { class: 'pill', id: 'bring-song', onclick: () => bringSongDialog(bring) }, 'Coming from BandLab?'),
+      h('button', { class: 'pill', id: 'song-history', onclick: lazy('./keep.js', 'historyScreen') }, 'History'),
+      h('button', { class: 'pill', id: 'backup', onclick: lazy('./keep.js', 'backupScreen') }, 'Backup'),
       h('button', { class: 'pill', onclick: helpDialog }, 'Help')),
     !storage.persistent && h('p', { class: 'meta' }, 'Browser storage is blocked, so songs last only until you close this tab. Export a project file to keep your work.'),
-    ...list.map((rec) => {
-      let armed = false;
-      return h('div', { class: 'song' },
-        h('div', {}, h('strong', {}, rec.name), h('span', {}, `${rec.data.cloud ? 'Shared · ' : ''}${rec.data.tracks.length} tracks · ${new Date(rec.updated).toLocaleString()}`)),
-        h('button', { class: 'pill', onclick: () => open(rec.data) }, rec.id === app.project.id ? 'Open now' : 'Open'),
-        h('button', { class: 'pill', onclick: () => open({ ...structuredClone(rec.data), id: uid(), name: `${rec.name} copy`, cloud: undefined }) }, 'Copy'),
-        rec.id !== app.project.id && h('button', {
-          class: 'pill', onclick: async (e) => {
-            if (!armed) { armed = true; e.currentTarget.textContent = 'Confirm delete'; return; }
-            const item = e.currentTarget.closest('.song');
-            await deleteSong(rec.data, copiedClip());
-            item.remove();
-          }
-        }, 'Delete'));
-    }),
-    h('p', { class: 'meta' }, 'Songs save automatically in this browser.'));
+    ...list.map((rec) => h('div', { class: 'song' },
+      h('div', {}, h('strong', {}, rec.name), h('span', {}, `${rec.data.cloud ? 'Shared · ' : ''}${rec.data.tracks.length} tracks · ${new Date(rec.updated).toLocaleString()}`)),
+      h('button', { class: 'pill', onclick: () => open(rec.data) }, rec.id === app.project.id ? 'Open now' : 'Open'),
+      h('button', { class: 'pill', onclick: () => open({ ...structuredClone(rec.data), id: uid(), name: `${rec.name} copy`, cloud: undefined }) }, 'Copy'),
+      rec.id !== app.project.id && h('button', {
+        class: 'pill', onclick: async (e) => {
+          const item = e.currentTarget.closest('.song');
+          await binSong(rec.id);
+          item.remove();
+          bin.hidden = false;
+        }
+      }, 'Delete'))),
+    bin,
+    h('p', { class: 'meta' }, 'Songs save automatically in this browser. A backup keeps them safe outside it.'));
 }
 
 export function settingsDialog() {
@@ -182,10 +182,10 @@ export function settingsDialog() {
     toggle('Show automation on the timeline', 'set-automation', app.automation, () => { app.automation = !app.automation; refresh(); }),
     slider('Swing', { id: 'swing', min: 0, max: 1, step: 0.05, value: p.swing, format: (v) => `${Math.round(v * 100)}%`, onstart: begin, oninput: (v) => { p.swing = v; }, onend: () => end({ audio: true, render: false }) }),
     slider('Recording delay fix', {
-      id: 'rec-offset', min: -100, max: 300, step: 5, value: offset, format: (v) => `${v} ms`,
-      oninput: (v) => { offset = v; try { localStorage.setItem('tapeloft.offset', v); } catch { /* storage blocked */ } }
+      id: 'rec-offset', min: LEAST, max: MOST, step: 1, value: recordOffset(), format: (v) => `${v} ms`, oninput: (v) => setOffset(v)
     }),
-    h('p', { class: 'meta' }, 'Raise the delay fix if your recordings land late.'),
+    h('div', { class: 'toolbar' }, h('button', { class: 'pill', id: 'voice-timing', onclick: lazy('./timing.js', 'timingScreen') }, 'Measure it for me')),
+    h('p', { class: 'meta' }, 'If your voice lands late or early in the song, let Tapeloft measure the delay of this device.'),
     h('div', { class: 'fields' }, h('label', {}, h('span', {}, 'Playback'), h('select', {
       id: 'set-playback', value: playbackSetting(), onchange: (e) => {
         try { localStorage.setItem('tapeloft.playback', e.target.value); } catch { /* storage blocked */ }
@@ -204,6 +204,8 @@ export function settingsDialog() {
     h('p', { class: 'meta' }, 'If playback crackles or stutters, choose the large buffer. The small one makes keys and pads answer quickest.'),
     h('div', { class: 'toolbar' }, h('button', { class: 'pill', onclick: keyDialog }, `Key: ${keyName(p.key)}`),
       h('button', { class: 'pill', id: 'mic-test', onclick: lazy('./mictest.js', 'micTest') }, 'Test microphone'),
+      h('button', { class: 'pill', id: 'set-backup', onclick: lazy('./keep.js', 'backupScreen') }, 'Backup'),
+      h('button', { class: 'pill', id: 'set-offline', onclick: lazy('./offline.js', 'offlineScreen') }, 'Install and offline'),
       h('button', { class: 'pill', onclick: helpDialog }, 'Help'),
       h('button', { class: 'pill', id: 'about', onclick: lazy('./about.js', 'aboutDialog') }, `About · v${VERSION}`)));
 }

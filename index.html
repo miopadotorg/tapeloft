@@ -6,6 +6,10 @@
   <meta name="theme-color" content="#000000">
   <title>Tapeloft studio</title>
   <meta name="claude:search" content="Music studio in the browser: record, loops, drum machine, sampler, synths, voice tools, splitter, SongStarter, effects, mixer, mastering and export. Desktop and phone layouts.">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon-192.png" type="image/png">
+  <link rel="apple-touch-icon" href="icons/apple-180.png">
+  <meta name="apple-mobile-web-app-title" content="Tapeloft">
   <link rel="preload" href="css/fonts/lexend.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="css/style.css">
 </head>
@@ -96,11 +100,11 @@
     <button class="bare" data-act="metronome" data-icon="metronome" data-size="24" aria-label="Metronome"></button>
   </nav>
 
-  <input type="file" id="file" hidden multiple accept="audio/*,video/mp4,video/quicktime,video/webm,.mp4,.m4v,.mov,.webm,.json,.mid,.midi">
+  <input type="file" id="file" hidden multiple accept="audio/*,video/mp4,video/quicktime,video/webm,.mp4,.m4v,.mov,.webm,.json,.zip,.mid,.midi">
   <dialog id="modal"></dialog>
   <div id="toast" role="status" hidden></div>
 
-  <script async src="https://cdnjs.cloudflare.com/ajax/libs/lamejs/1.2.1/lame.min.js"></script>
+  <script async src="js/vendor/lame.min.js"></script>
   <script type="module" src="js/main.js"></script>
 </body>
 </html>

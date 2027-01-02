@@ -24,7 +24,7 @@ export const browserType = {
   // secureHost: an address other than localhost that may use what needs https.
   async launch({ secureHost, ...own } = {}) {
     if (name !== 'chromium') delete own.args;
-    if (name === 'firefox') own.firefoxUserPrefs = { 'media.navigator.streams.fake': true, 'media.navigator.permission.disabled': true, 'media.autoplay.default': 0, 'media.autoplay.blocking_policy': 0, ...(secureHost && { 'dom.securecontext.allowlist': secureHost }) };
+    if (name === 'firefox') own.firefoxUserPrefs = { 'media.navigator.streams.fake': !process.env.REAL_SOUND, 'media.navigator.permission.disabled': true, 'media.autoplay.default': 0, 'media.autoplay.blocking_policy': 0, ...(secureHost && { 'dom.securecontext.allowlist': secureHost }) };
     const browser = await playwright[name].launch(own);
     const newContext = browser.newContext.bind(browser);
     browser.newContext = async (settings = {}) => {
